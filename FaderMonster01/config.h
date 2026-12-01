@@ -27,8 +27,12 @@
 #define CH1_POL -1.0f
 #define CH2_POL +1.0f
 #define NUM_POTS   8
+#define FADER_POL +1.0f
 #define NUM_FADERS 8
-#define POT_MAP {4,2,0,6}
+#define FADER_MIN_V 0.01f
+#define FADER_MAX_V 4.00f
+#define POT_MAP   {4,2,0,6}
+#define FADER_MAP {2,3,4,1,0,7,6,5}
 #define POT_READ_INTERVAL_US 1'000
 
 #define NUM_STRIP_CONTROLS 3 // pot / fader / button

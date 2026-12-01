@@ -21,9 +21,8 @@ static int offset;
 #define NL if (debug) { offset += sprintf(dbgBuffer+offset, "\n"); dbgWritten = true; offset = 0; }
 
 FLASHMEM
-float ContinuousPot::update(float a1, float a2)
+float ContinuousPot::dualToSingle(float a1, float a2)
 {
-  float oldVal = current; // used to check if we've changed the value
 TS(x);
   // map ADC range to ±1.0
   a1 = map(a1, 0.0f, adcMax,ch1Pol,-ch1Pol);
@@ -45,6 +44,12 @@ TS(x);
   float t3 = t1 * weight + t2 * (1.0f - weight);
 //DBG(weight); DBG(t3);
 
+  return t3;
+}
+
+FLASHMEM
+float ContinuousPot::applyAccelerationAndScale(float t3)
+{
   // decouple absolute position from output value:
   float delta = t3 - raw; // change since last update
   if (delta < -1.8f) delta += 2.0f; // jumped clockwise...
@@ -63,10 +68,19 @@ DBG(delta);
     
   // apply accelerated and scaled change:
   float newVal = current + delta * scale;
+  updateInterval = 0;
+
+  return newVal;
+}
+
+
+FLASHMEM
+float GenericPot::applyLimits(float newVal, float t3)
+{
 DBG(newVal);  
   newVal = newVal * smooth + current * (1.0f - smooth);
 DBG(newVal - current);
-
+  float oldVal = current; // used to check if we've changed the value
   bool limited = false;
   // deal with floating point inaccuracies tending to cause drift:
   if (fabs(newVal - current) > minChange)
@@ -96,8 +110,27 @@ DBG(current);
   // stash values ready for next update:
   if (current != oldVal || limited)
     raw = t3; // only if user-facing value was changed - deal with super-slow rotation
-  updateInterval = 0;
 
 NL;  
   return current;  
+}
+
+
+FLASHMEM
+float ContinuousPot::update(float a1, float a2)
+{
+  float t3 = dualToSingle(a1, a2); // convert two readings to a single new position
+  float newVal = applyAccelerationAndScale(t3); // accelerate (comparing to old position), and scale
+
+  return applyLimits(newVal, t3); // limit overall result to allowed range and return
+}
+
+
+FLASHMEM
+float FaderPot::update(float a1)
+{
+  // map ADC range to ±1.0
+  float newVal = map(a1, adcMin,adcMax, -ch1Pol,ch1Pol);
+
+  return applyLimits(newVal,a1);
 }

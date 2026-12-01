@@ -44,10 +44,26 @@ ContinuousPot PotsTask::allPots[NUM_POTS]
     {4.096f, CH1_POL, CH2_POL, 0.1f}
   };
 
+// Faders don't cover the full voltage range, so
+// we have some empirically-determined limits 
+// defined in config.h
+FaderPot PotsTask::allFaders[NUM_FADERS]  
+  {
+    {FADER_MIN_V, FADER_MAX_V, FADER_POL},
+    {FADER_MIN_V, FADER_MAX_V, FADER_POL},
+    {FADER_MIN_V, FADER_MAX_V, FADER_POL},
+    {FADER_MIN_V, FADER_MAX_V, FADER_POL},
+    {FADER_MIN_V, FADER_MAX_V, FADER_POL},
+    {FADER_MIN_V, FADER_MAX_V, FADER_POL},
+    {FADER_MIN_V, FADER_MAX_V, FADER_POL},
+    {FADER_MIN_V, FADER_MAX_V, FADER_POL},
+  };
+
 StripTask* PotsTask::stripTasks[NUM_POTS]{nullptr};
 MIDIreq PotsTask::midiReqs[NUM_POTS];
 
-static const int potMap[] = POT_MAP;
+static const int potMap[]   = POT_MAP;
+static const int faderMap[] = FADER_MAP;
 
 //================================================================================
 void zeroPots(void)
@@ -59,12 +75,24 @@ void zeroPots(void)
 }
 
 
+static const int ADC_TX_COUNT{1 + (NUM_POTS*2 + NUM_FADERS)/8};
+static uint16_t ADCrawBuffer[ADC_TX_COUNT * 8];
+static uint16_t ADCbuffer[NUM_POTS*2 + NUM_FADERS];
+
 void PotsTask::printADCs(void)
 {
-  for (int i=0;i<NUM_POTS;i++)
+  for (int i=0;i<NUM_FADERS;i++)
   {
     const char* pad = TouchTask::keyStatuses[i]?"  ":"";
-    Serial.printf("%sch%d:%+.6f%s ", pad, i+1, allPots[i].getCurrent(), pad);
+#define htons(x) ((((x)<<8)&0xFF00) | (((x)>>8)&0xFF))    
+//*    
+    Serial.printf("%sch%d:%+.6f%s ", pad, i+1, allFaders[i].getCurrent(), pad);
+    //int n = faderMap[i]*4+1;
+    //Serial.printf("%sch%d:%.1f%s ", pad, n, (float) htons(ADCrawBuffer[n]), pad);
+/*/
+    int n = faderMap[i]*3;
+    Serial.printf("%sch%d:%.1f%s ", pad, n, (float) ADCbuffer[n], pad);
+//*/    
   }
   Serial.println();          
 }
@@ -75,10 +103,10 @@ void PotsTask::printADCs(void)
 static PeriodicTimer  SPItimer;
 static EventResponder SPIresponder;
 // 2 values per 360° pot, 1 per fader, 1 for overhead
-static const int ADC_TX_COUNT{1 + (NUM_POTS*2 + NUM_FADERS)/8};
+//static const int ADC_TX_COUNT{1 + (NUM_POTS*2 + NUM_FADERS)/8};
 static uint16_t TxBuffer[ADC_TX_COUNT]{0}; // transmit zeroes
-static uint16_t ADCrawBuffer[ADC_TX_COUNT * 8];
-static uint16_t ADCbuffer[NUM_POTS*2 + NUM_FADERS];
+//static uint16_t ADCrawBuffer[ADC_TX_COUNT * 8];
+//static uint16_t ADCbuffer[NUM_POTS*2 + NUM_FADERS];
 static uint16_t* pADCraw;
 static int ADCtoDo;
 static uint32_t now;
@@ -287,16 +315,25 @@ void initSPItimer(TaskHandle_t* pHandle)
 void PotsTask::updateADCs(void) 
 {
   {
-    uint16_t* buffer = ADCbuffer+1;    
+    uint16_t* buffer = ADCbuffer+1;
 
     // Given a potMap[] of {4,2,0,6}, we get a buffer of 16 values thus
     // 2A, 6A,  2B, 6B,   1A, 5A,  1B, 5B,   0A, 4A,  0B, 4B,   3A, 7A,  3B, 7B
     for (int i=0;i<NUM_POTS/2;i++) // each ADC hosts 4 pots
     {
       allPots[i+0].update(raw2volts(buffer[potMap[i]*3  ]), raw2volts(buffer[potMap[i]*3+3]));
-      if (allPots[i+0].available()) notifyOwner(i+0);
+      if (allPots[i+0].available()) notifyPotOwner(i+0);
       allPots[i+4].update(raw2volts(buffer[potMap[i]*3+1]), raw2volts(buffer[potMap[i]*3+4]));
-      if (allPots[i+4].available()) notifyOwner(i+4);
+      if (allPots[i+4].available()) notifyPotOwner(i+4);
+    }
+
+    // now do the faders
+    buffer = ADCbuffer;
+    for (int i=0;i<NUM_FADERS;i++) 
+    {
+      allFaders[i].update(raw2volts(buffer[faderMap[i]*3]));
+      //allFaders[i].update(raw2volts(buffer[i*3]));
+      if (allFaders[i].available()) notifyFaderOwner(i);
     }
   }
 }
@@ -353,7 +390,9 @@ void PotsTask::run(void)
   while (!touchTask.supplyValid)
     vTaskDelay(10);
   */
- touchTask.waitForReset(13);
+  touchTask.waitForReset(13);
+
+  vTaskDelay(100); // allow some time for the ADCs to stabilise
 
   bank.setChannelSPD(0b11111111);       // bitwise channel selection 
   bank.setDaisyChainsNmb(NmbOfADC);     // Specify number of ADCs in series
@@ -362,6 +401,12 @@ void PotsTask::run(void)
 
   for (int i=0;i<NUM_POTS;i++)
     CPsetup(allPots[i], 127);
+
+  for (int i=0;i<NUM_FADERS;i++)
+  {
+    allFaders->applyLimits(true);
+    allFaders->setMinChange(0.001f);
+  }
 
   // We use a PeriodicTimer to fire off an
   // interrupt / DMA controlled sequence of reads...

@@ -67,6 +67,18 @@ InterTaskRequest::Result StripTask::doPotChange(void* pNothing)
 }    
 
 
+InterTaskRequest::Result StripTask::doFaderChange(void* pNothing)
+{
+    setDotCurrent();
+
+    Trigger trigger{.type    = Trigger::eTriggerType::faderValue, 
+                    .trigger = { .faderValue = fader.getCurrent() }};
+    ui.update(trigger);
+
+    return InterTaskRequest::Result::done;
+}    
+
+
 InterTaskRequest::Result StripTask::doKeyChange(void* pButtonWithLED)
 {
     ButtonWithLED& theKey = *(ButtonWithLED*) pButtonWithLED;
@@ -105,9 +117,16 @@ InterTaskRequest::Result StripTask::doTouchChange(void* pTouchStatus)
           break;
 
         case TouchStatus::eStatus::ON:
+        case TouchStatus::eStatus::JUST_OFF:
+        case TouchStatus::eStatus::JUST_OFF_LONG:
+        case TouchStatus::eStatus::LONG:
           colour = xBLUE;
           break;
 
+        case TouchStatus::eStatus::DOUBLE:
+        case TouchStatus::eStatus::SHORT_LONG:
+        case TouchStatus::eStatus::LONG_SHORT:
+        case TouchStatus::eStatus::LONG_LONG:
         case TouchStatus::eStatus::JUST_LATCHED:
           colour = xGREEN;
           break;
@@ -161,7 +180,8 @@ void StripTask::run(void)
   ring.clear();
   ring.setPattern(cfg.ringLEDs.pattern.getPointer()); // null pointer is OK here
 
-  faderTouch.setLatchTriggers(TouchStatus::eStatus::LONG, TouchStatus::eStatus::LONG);
+  // test of touch latching
+  //faderTouch.setLatchTriggers(TouchStatus::eStatus::LONG, TouchStatus::eStatus::LONG);
 
   // for now, make background and text colours out of foreground:
   cfg.scribble.bg  = TFT_eSPI::alphaBlend( 70, cfg.scribble.fg, TFT_BLACK);
@@ -272,7 +292,7 @@ void StripTask::CreateTasks(void)
                     i, // strip number
                     5, // request queue length - just a guess
                     rings,               // task-specific stuff
-                    potsTask.getPot(i), 
+                    potsTask.getPot(i), potsTask.getFader(i), 
                     TouchTask::keyStatuses[i], TouchADCtask::keyStatuses[i],
                     scribble,
                     *ButtonsWithLEDs[keySwIdx+i], 

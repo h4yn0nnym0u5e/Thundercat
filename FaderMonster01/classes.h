@@ -1035,6 +1035,7 @@ class StripTask : public FaderMonsterTask
 
     InterTaskRequest::Result doPotChange(void* pNothing);
     InterTaskRequest::Result doTouchChange(void* pNothing);
+    InterTaskRequest::Result doFaderChange(void* pNothing);
     InterTaskRequest::Result doKeyChange(void* pNothing);
     InterTaskRequest::Result doTFTcolourChange(void* pNothing);
     InterTaskRequest::Result doSettingsChange(void* pNothing);
@@ -1046,7 +1047,8 @@ class StripTask : public FaderMonsterTask
 
     LEDring<NUM_POTS> ring;   // our LED ring
     ContinuousPot& pot;       // ...continuous pot...
-    TouchStatus& potTouch,    // ...and its pot 
+    FaderPot& fader;          // ...and fader...
+    TouchStatus& potTouch,    // ...and their pot 
                & faderTouch;  // and fader touch sensors...
     TFT_eSprite& scribble;    // ...scribble strip display...
     // Fader& fader;          // ...fader
@@ -1082,6 +1084,7 @@ class StripTask : public FaderMonsterTask
               int _num, int _reqQlen,
               RingLEDs<NUM_POTS>& _rings,
               ContinuousPot& _pot, 
+              FaderPot& _fader, 
               TouchStatus& _potTouch, TouchStatus& _faderTouch,
               TFT_eSprite& _scribble,
               ButtonWithLED& _button,
@@ -1089,7 +1092,8 @@ class StripTask : public FaderMonsterTask
             )
     : FaderMonsterTask{_name, _stackDepth, _params, _priority},
       reqQueue{_reqQlen}, cfg{_cfg},
-      ring{LEDring{_rings,_num}}, pot{_pot}, 
+      ring{LEDring{_rings,_num}}, 
+      pot{_pot}, fader{_fader}, 
       potTouch{_potTouch}, faderTouch{_faderTouch},
       scribble{_scribble},
       button{_button}, 
@@ -1130,6 +1134,14 @@ class StripTask : public FaderMonsterTask
         reqQueue.request(entry, 0);
     }
 
+    void faderChanged(void)
+    {
+        requestPayload payload{&StripTask::doFaderChange, nullptr};
+        RequestQueue<StripTask, requestPayload>::queueEntry entry{&faderReq, payload};
+
+        reqQueue.request(entry, 0);
+    }
+
     void keyChanged(ButtonWithLED& key)
     {
         requestPayload payload{&StripTask::doKeyChange, &key};
@@ -1160,7 +1172,7 @@ class StripTask : public FaderMonsterTask
     bool useRingPattern;
     InterTaskRequest displayReq,        // outgoing
                      potReq, touchReq,  // incoming
-                     uiReq, keyReq;
+                     faderReq, keyReq, uiReq;
 };
 
 //                      888             
@@ -1185,8 +1197,9 @@ class PotsTask : public FaderMonsterTask
 { 
     static MIDIreq midiReqs[NUM_POTS];
 
-    static ContinuousPot allPots[NUM_POTS]; //!< status for all pots
-    static StripTask* stripTasks[NUM_POTS]; //!< pointers to strip tasks that "own" each pot
+    static ContinuousPot allPots[NUM_POTS];     //!< status for all pots
+    static FaderPot    allFaders[NUM_FADERS];   //!< status for all faders
+    static StripTask* stripTasks[NUM_POTS];     //!< pointers to strip tasks that "own" each pot
     
     //! Update ADC readings
     void updateADCs(void);
@@ -1213,6 +1226,10 @@ class PotsTask : public FaderMonsterTask
     ContinuousPot& getPot(int n) //!< instance index
         { return allPots[n]; }
 
+    //! \return reference to a specific pot instance
+    FaderPot& getFader(int n) //!< instance index
+        { return allFaders[n]; }
+
     //! Inform pots task of the strip task that "owns" a pot instance        
     void setOwner(StripTask* pTask, //!< pointer to a strip task instance
                   int n) //!< pot instance index
@@ -1220,12 +1237,22 @@ class PotsTask : public FaderMonsterTask
 
     //! Notify strip task that the pot it owns has changed value.
     //! Also sends a MIDI message if the value is different from the previous one.
-    void notifyOwner(int n) //!< pot instance index
+    void notifyPotOwner(int n) //!< pot instance index
     { 
         if (nullptr != stripTasks[n]) 
             stripTasks[n]->potChanged(); 
 
         midiTask.sendRaw(allPots[n].getCurrent(), midiReqs[n], n, CTL_POT);
+    }
+
+    //! Notify strip task that the fader it owns has changed value.
+    //! Also sends a MIDI message if the value is different from the previous one.
+    void notifyFaderOwner(int n) //!< fader instance index
+    { 
+        if (nullptr != stripTasks[n]) 
+            stripTasks[n]->faderChanged(); 
+
+        midiTask.sendRaw(allFaders[n].getCurrent(), midiReqs[n], n, CTL_FADER);
     }
 
     // debug stuff
