@@ -323,7 +323,11 @@ void pollPowerButton(void)
 void SuperTask::powerOff(void)
 {
   Serial.print(" ... ");
-  vTaskDelay(1000);
+  vTaskDelay(250);
+
+  Serial.print("regulators ... ");
+  digitalWriteFast(REG_EN, arduino::LOW); // regulators off
+  vTaskDelay(50);
 
   Serial.print("6V ... ");
   digitalWriteFast(EN_6V, arduino::LOW); // 6V supply off
@@ -994,17 +998,19 @@ void setup()
   // some startup things are on the port expanders
   // do this before 6V, as it seems to power straight off sometimes!
   initDPEX();
+  SET_BIT_NOW(ADCS_RESET, false);
+  SET_BIT_NOW(LCD_RESET, false);
 
   // setup() never exits, so add braces to avoid eating stack
   {
     bool togl = true;
     while (!Serial)
     {
-      SET_BIT(POWER_LED, togl);
+      SET_BIT_NOW(POWER_LED, togl);
       togl = !togl;
       delay(100);
     }
-    SET_BIT(POWER_LED, 0);
+    SET_BIT_NOW(POWER_LED, 0);
   }
     
 
@@ -1018,7 +1024,7 @@ void setup()
     printLibraryInfo();
   }
   // debug pins for scope:
-  //*
+  /*
   pinMode(DBG1, arduino::OUTPUT);
   pinMode(DBG2, arduino::OUTPUT);
 #if defined(DBG_SERIAL_8)  
@@ -1034,14 +1040,23 @@ void setup()
   MIDIbegin();
 #endif // defined(DBG_SERIAL_8)
 
-  // enable 6V    
+  // enable 6V...
   pinMode(EN_6V, arduino::OUTPUT);
+  digitalWriteFast(EN_6V, arduino::LOW);
+  delay(500); // wait for it to stabilise (?)
   digitalWriteFast(EN_6V, arduino::HIGH);
+  delay(500); // wait for it to stabilise (?)
 
-  delay(100); // wait for it to stabilise (?)
+  // ...and regulators
+  pinMode(REG_EN, arduino::OUTPUT);
+  digitalWriteFast(REG_EN, arduino::HIGH);
+  delay(500); // wait for them to stabilise (?)
 
   // more startup things on the port expanders:
-  ADCsReset();
+  SET_BIT_NOW(ADCS_RESET, true);
+  SET_BIT_NOW(LCD_RESET, true);
+
+  //ADCsReset();
 
   // don't do this: the GT911 needs a specific sequence!
   // scribbleReset();

@@ -152,7 +152,8 @@
 #define SK_EN        USB_X_2
 #define SOFT_POWER   USB_X_4
 #define POWER_LED    USB_X_3
-#define EN_6V        USB_T_4 // Teensy pin
+#define EN_6V        USB_T_1 // Teensy pin
+#define REG_EN       USB_T_3 // Teensy pin
 
 // ============== MIDI ==============
 #define MAX_NAME_LENGTH 20

@@ -1082,14 +1082,13 @@ UIclass::State ScribblePotArc::update(Trigger trigger)
         //----------------------------------------------------------------------
         // Valid starting triggers
         //----------------------------------------------------------------------
-        /*
         case Trigger::eTriggerType::potValue: // draw pot value change
             currentTrigger = trigger; // keep the trigger and value(s)
             phase = drawingArc;
             if (!setArc(currentTrigger.trigger.potValue))
                 result = State::next;
             break;
-        */
+
         case Trigger::eTriggerType::faderValue: // draw pot value change
             currentTrigger = trigger; // keep the trigger and value(s)
             phase = drawingArc;

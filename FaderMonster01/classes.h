@@ -1239,20 +1239,26 @@ class PotsTask : public FaderMonsterTask
     //! Also sends a MIDI message if the value is different from the previous one.
     void notifyPotOwner(int n) //!< pot instance index
     { 
-        if (nullptr != stripTasks[n]) 
-            stripTasks[n]->potChanged(); 
+        if (allPots[n].available())
+        {
+            if (nullptr != stripTasks[n]) 
+                stripTasks[n]->potChanged(); 
 
-        midiTask.sendRaw(allPots[n].getCurrent(), midiReqs[n], n, CTL_POT);
+            midiTask.sendRaw(allPots[n].getCurrent(), midiReqs[n], n, CTL_POT);
+        }
     }
 
     //! Notify strip task that the fader it owns has changed value.
     //! Also sends a MIDI message if the value is different from the previous one.
     void notifyFaderOwner(int n) //!< fader instance index
     { 
-        if (nullptr != stripTasks[n]) 
-            stripTasks[n]->faderChanged(); 
+        if (allFaders[n].available())
+        {
+            if (nullptr != stripTasks[n]) 
+                stripTasks[n]->faderChanged(); 
 
-        midiTask.sendRaw(allFaders[n].getCurrent(), midiReqs[n], n, CTL_FADER);
+            midiTask.sendRaw(allFaders[n].getCurrent(), midiReqs[n], n, CTL_FADER);
+        }
     }
 
     // debug stuff

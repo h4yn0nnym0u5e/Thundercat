@@ -145,9 +145,11 @@ void RingLEDsTask::run(void)
   buttonLEDstring.begin();
   buttonLEDstring.clear();
   buttonLEDstring.setBrightness(64);
-  buttonLED_PCB4.setPixel(xGREEN);
   buttonLED_REAR_FN.setPixel(xBLUE);
-  buttonLED_PCB3.setPixel(xRED);
+  buttonLED_PCB4.setPixel(xPINK);
+  buttonLED_PCB3.setPixel(xPURPLE);
+  buttonLED_PCB2.setPixel(xWHITE);
+  buttonLED_PCB1.setPixel(xGREEN);
 
   while (1)
   {

@@ -17,20 +17,10 @@ void initDPEX(void)
   pinMode(DPEX_CS, OUTPUT);
   digitalWriteFast(DPEX_CS, HIGH);
 
-  /*
-  U3.write16(REG_IODIRA, (MCP23S17_SETTINGS::U3::IODIRA << 8) | MCP23S17_SETTINGS::U3::IODIRB);
-  U3.write16(REG_GPPUA,  (MCP23S17_SETTINGS::U3::GPPUA << 8)  | MCP23S17_SETTINGS::U3::GPPUB);
-  U5.write16(REG_IODIRA, (MCP23S17_SETTINGS::U5::IODIRA << 8) | MCP23S17_SETTINGS::U5::IODIRB);
-  U5.write16(REG_GPPUA,  (MCP23S17_SETTINGS::U5::GPPUA << 8)  | MCP23S17_SETTINGS::U5::GPPUB);
-
-  U3.gppu = (MCP23S17_SETTINGS::U3::GPPUA << 8)  | MCP23S17_SETTINGS::U3::GPPUB;
-  U5.gppu = (MCP23S17_SETTINGS::U5::GPPUA << 8)  | MCP23S17_SETTINGS::U5::GPPUB;
-  /*/
   U3.begin((MCP23S17_SETTINGS::U3::IODIRA << 8) | MCP23S17_SETTINGS::U3::IODIRB,
            (MCP23S17_SETTINGS::U3::GPPUA << 8)  | MCP23S17_SETTINGS::U3::GPPUB);
   U5.begin((MCP23S17_SETTINGS::U5::IODIRA << 8) | MCP23S17_SETTINGS::U5::IODIRB,
            (MCP23S17_SETTINGS::U5::GPPUA << 8)  | MCP23S17_SETTINGS::U5::GPPUB);
-  //*/
 }
 
 
@@ -83,8 +73,9 @@ void DPex::read16async(uint8_t reg, EventResponderRef event_responder)
 #define GET_DPEX_MASK(dp) _GET_DPEX_MASK(dp)
 void scribbleReset(void)
 {
-  SET_BIT_NOW(LCD_RESET, 1);
-  delay(20);
+  // Already set in setup()
+  // SET_BIT_NOW(LCD_RESET, 1);
+  // delay(20);
   SET_BIT_NOW(LCD_RESET, 0);
   delay(1);
   SET_BIT_NOW(LCD_RESET, 1);
@@ -93,8 +84,9 @@ void scribbleReset(void)
 
 void ADCsReset(void)
 {
-  SET_BIT_NOW(ADCS_RESET, 1);
-  delay(20);
+  // Already set in setup()
+  // SET_BIT_NOW(ADCS_RESET, 1);
+  // delay(20);
   SET_BIT_NOW(ADCS_RESET, 0);
   delay(1);
   SET_BIT_NOW(ADCS_RESET, 1);

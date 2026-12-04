@@ -322,9 +322,9 @@ void PotsTask::updateADCs(void)
     for (int i=0;i<NUM_POTS/2;i++) // each ADC hosts 4 pots
     {
       allPots[i+0].update(raw2volts(buffer[potMap[i]*3  ]), raw2volts(buffer[potMap[i]*3+3]));
-      if (allPots[i+0].available()) notifyPotOwner(i+0);
+      notifyPotOwner(i+0);
       allPots[i+4].update(raw2volts(buffer[potMap[i]*3+1]), raw2volts(buffer[potMap[i]*3+4]));
-      if (allPots[i+4].available()) notifyPotOwner(i+4);
+      notifyPotOwner(i+4);
     }
 
     // now do the faders
@@ -332,8 +332,7 @@ void PotsTask::updateADCs(void)
     for (int i=0;i<NUM_FADERS;i++) 
     {
       allFaders[i].update(raw2volts(buffer[faderMap[i]*3]));
-      //allFaders[i].update(raw2volts(buffer[i*3]));
-      if (allFaders[i].available()) notifyFaderOwner(i);
+      notifyFaderOwner(i);
     }
   }
 }
@@ -386,18 +385,18 @@ void PotsTask::updateButtons(void)
  */
 void PotsTask::run(void)
 {
-  /*
-  while (!touchTask.supplyValid)
-    vTaskDelay(10);
-  */
   touchTask.waitForReset(13);
 
-  vTaskDelay(100); // allow some time for the ADCs to stabilise
+  ADCsReset();
+  vTaskDelay(20); // allow some time for the ADCs to stabilise
 
   bank.setChannelSPD(0b11111111);       // bitwise channel selection 
   bank.setDaisyChainsNmb(NmbOfADC);     // Specify number of ADCs in series
   bank.setGlobalRange(ADS_RANGE_6);     // set range for all channels (R1 = +- 1.25 * Vref, R6 = 0 ... 1.25*Vref)
   bank.autoRst();                       // reset auto sequence
+Serial.printf("[%u] ADCs init done\n", micros());  
+static bool ADCreset = GET_BIT(ADCS_RESET);
+Serial.printf("Reset is %s\n", ADCreset?"high":"low");
 
   for (int i=0;i<NUM_POTS;i++)
     CPsetup(allPots[i], 127);
@@ -416,6 +415,10 @@ void PotsTask::run(void)
   {
     ADCtoDo = 8;  // tell timer we're ready for new data...
     vTaskSuspend(nullptr); // ...suspend until it's available...
+bool ADCreset2 = GET_BIT(ADCS_RESET);
+if (ADCreset != ADCreset2)
+  Serial.printf("[%u] Reset is %s\n", micros(), ADCreset2?"high":"low");
+ADCreset = ADCreset2;  
     updateADCs();          // ...and process the ADC...
     updateButtons();       // ...and button results 
 

@@ -61,7 +61,7 @@ InterTaskRequest::Result StripTask::doPotChange(void* pNothing)
 
     Trigger trigger{.type    = Trigger::eTriggerType::potValue, 
                     .trigger = { .potValue = pot.getCurrent() }};
-    ui.update(trigger);
+if (7==num)    ui.update(trigger);
 
     return InterTaskRequest::Result::done;
 }    
@@ -73,7 +73,7 @@ InterTaskRequest::Result StripTask::doFaderChange(void* pNothing)
 
     Trigger trigger{.type    = Trigger::eTriggerType::faderValue, 
                     .trigger = { .faderValue = fader.getCurrent() }};
-    ui.update(trigger);
+if (7!=num)    ui.update(trigger);
 
     return InterTaskRequest::Result::done;
 }    

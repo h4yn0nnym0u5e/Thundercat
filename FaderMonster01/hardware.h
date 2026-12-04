@@ -103,13 +103,13 @@
 #define SK_I2C Wire // unused
 
 // USB+Power I/O (optional, currently use port expanders)
-// #define USB_T_1 3
+#define USB_T_1 3
 #define USB_T_2  5 // main LCD backlight
-#define USB_T_3 24
+#define USB_T_3 24 // regulator enables (3V3 + 2x 5V)
 #define USB_T_4 25 // 6V enable: active high *** used ***
 
 // spare for debug (for now - caution!)
-#define DBG1  3
+//#define DBG1  3
 #define DBG2  8 // Serial2 Tx
 #define DBG3  9
 
