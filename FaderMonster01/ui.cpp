@@ -487,32 +487,46 @@ bool UIbulgyTop::draw(TFT_eSprite* pSprite)
     int x0 = w/2;
     int y0 = h + bulge - r;
 
-    pSprite->drawSmoothArc(x0,y0,r,r-bulge,360.0f - thetaDeg, thetaDeg, colours.fg, colours.bg);
-    pSprite->fillRect(x,y,w,h,colours.fg);
+    pSprite->drawSmoothArc(x0,y0,r,r-bulge,360.0f - thetaDeg, thetaDeg, colours.bg, TFT_BLACK);
+    pSprite->fillRect(x,y,w,h,colours.bg);
     
     return true;
 }
 
 bool UIpieSlice::draw(TFT_eSprite* pSprite)
 {
-    float maxAngle = zeroPos>0
-                        ?(360.0f - 2*zeroPos)
-                        :-zeroPos;
-    float startAngle = zeroPos>0
-                        ?zeroPos
-                        :180.0f; 
-    pSprite->fillSmoothCircle(x+w,y+w,w/2,colours.fg,colours.bg);
-    if (zeroPos > 0)
-        pSprite->drawSmoothArc(x+w,y+w, w/2,0, startAngle,zeroPos+(value + 1.0f)/2.0f*(maxAngle), colours.fg,colours.bg);
-    else
+    bool result = false;
+
+    if (VALUE_NOT_SET == lastValue || fabs(value - lastValue) >= MIN_DRAW_CHANGE)
     {
-        if (value >= 0.0f)
-            pSprite->drawSmoothArc(x+w,y+w, w/2,0, startAngle, 180.0f+value*maxAngle, colours.txt,colours.fg);
+        int r = w/2;
+        float maxAngle = zeroPos>0
+                            ?(360.0f - 2*zeroPos)
+                            :-zeroPos;
+        float startAngle = zeroPos>0
+                            ?zeroPos
+                            :180.0f; 
+        pSprite->fillSmoothCircle(x+r,y+r,r,TFT_BLACK);
+        pSprite->fillSmoothCircle(x+r,y+r,r-2,colours.bg,TFT_BLACK);
+        if (zeroPos > 0)
+        {
+            float endAngle = zeroPos+(value + 1.0f)/2.0f*(maxAngle);
+            if (endAngle <= startAngle+MIN_ARC_DRAW) endAngle = startAngle+MIN_ARC_DRAW;
+            pSprite->drawSmoothArc(x+r,y+r, r-2,0, startAngle,endAngle, colours.fg,colours.bg);
+        }
         else
-            pSprite->drawSmoothArc(x+w,y+w, w/2,0, 180.0f+value*maxAngle, startAngle, colours.txt,colours.fg);
+        {
+            if (value >= 0.0f)
+                pSprite->drawSmoothArc(x+r,y+r, r-2,0, startAngle, 180.0f+value*maxAngle, colours.fg,colours.bg);
+            else
+                pSprite->drawSmoothArc(x+r,y+r, r-2,0, 180.0f+value*maxAngle, startAngle, colours.fg,colours.bg);
+        }
+
+        lastValue = value;
+        result = true;
     }
 
-    return true;
+    return result;
 }
 //==================================================================
 //    888               888    888                     
@@ -1150,23 +1164,37 @@ UIclass::State ScribblePotArc::update(Trigger trigger)
 //   
 UIclass::State ScribbleThreePart::begin(TFT_eSprite& sprite, colours_t c, int _which)
 {
-    UIclass::begin(sprite, c);
-Serial.println("ThreePart"); Serial.flush();
+    UIclass::begin(sprite, c, _which);
+
     pSprite->fillScreen(TFT_BLACK);
-Serial.println("filled"); Serial.flush();
-
     top.begin2(*this, c);
-Serial.println("top done"); Serial.flush();
     pie.begin2(*this, c);
-Serial.println("pie cooked"); Serial.flush();
 
-    return State::push; // need to update display
+    return (state = State::push); // need to update display
 }
 
 
 UIclass::State ScribbleThreePart::update(Trigger trigger)
 {
     UIclass::State result = UIclass::State::done;
+
+    switch (trigger.type)
+    {
+        default:
+            result = reject(trigger);
+            break;
+
+        case Trigger::eTriggerType::nextPhase:
+            result = UIclass::State::done;
+            break;
+
+        case Trigger::eTriggerType::potValue:
+            currentTrigger = trigger;
+            if (pie.setValue(currentTrigger.trigger.potValue)
+             && pie.draw(pSprite))
+                result = UIclass::State::push;
+            break;
+    }
 
     return (state = result);
 }

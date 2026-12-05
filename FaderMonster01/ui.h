@@ -266,6 +266,8 @@ class UIelement
             state {notDrawn};
     bool lifted{true};  //!< touch was lifted rather than being slid out
     enum {none, free, smooth} fontType;
+    static constexpr float VALUE_NOT_SET{-999999.0f},
+                           MIN_ARC_DRAW{0.5f};
   public:
     TFTcolours colours; // copied from reference at construction time
     int x,y,w,h;
@@ -309,7 +311,7 @@ class UIelement
     }
 
     virtual bool isIn(GTPoint& pt);
-    bool isLifted(void) { return lifted; }
+    bool isLifted(void)  { return lifted; }
 };
 
 
@@ -335,13 +337,15 @@ class UIbulgyTop : public UIelement
 class UIpieSlice : public UIelement
 {
     float zeroPos; //!< degrees clockwise from 6 o'clock (library zero); -ve starts from 12 o'clock
-    float value; //!< current value, ±1.0 
+    float value, //!< current value, ±1.0 
+          lastValue{VALUE_NOT_SET};
+    static constexpr float MIN_DRAW_CHANGE{0.00005f};
   public:
     UIpieSlice(TFTcolours& _c,
             int _x = 9, int _y = 9 , int _r = 40,
             float _zeroPos = 18.0f*2)
         : UIelement{_c,_x,_y,_r*2,_r*2,nullptr,nullptr},
-          zeroPos{_zeroPos}, value{_zeroPos + 90.0f}
+          zeroPos{_zeroPos}, value{0.65f}
         {}
     bool draw(TFT_eSprite*);
     void begin2(UIclass& owner, TFTcolours& c)
@@ -349,7 +353,16 @@ class UIpieSlice : public UIelement
         setColours(c); // could interpolate colours here
         draw(ownerSprite(owner));
     }
-
+    bool setValue(float v) 
+    {
+        bool result = fabs(v - lastValue) >= MIN_DRAW_CHANGE
+                   //&& fabs(value - v) >= 0.0001f
+                   ;
+        
+        if (result) value = v; 
+        
+        return result;
+    }
 };
 
 //==================================================================
@@ -1034,7 +1047,6 @@ class ScribblePotArc : public UIclass
 //   
 class ScribbleThreePart : public UIclass 
 {
-
     UIbulgyTop top{colours};
     UIpieSlice pie{colours};
 public:
@@ -1061,7 +1073,7 @@ union ScribbleUI
 };
 
 enum {
-#define SCRIBBLE_UI_ENTRY(typ, nam) MAIN_UI_##typ,
+#define SCRIBBLE_UI_ENTRY(typ, nam) SCRIBBLE_UI_##typ,
     SCRIBBLE_UI_LIST
 #undef SCRIBBLE_UI_ENTRY
     SCRIBBLE_UI_COUNT

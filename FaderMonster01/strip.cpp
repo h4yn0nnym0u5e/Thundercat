@@ -61,7 +61,7 @@ InterTaskRequest::Result StripTask::doPotChange(void* pNothing)
 
     Trigger trigger{.type    = Trigger::eTriggerType::potValue, 
                     .trigger = { .potValue = pot.getCurrent() }};
-if (7==num)    ui.update(trigger);
+    ui.update(trigger);
 
     return InterTaskRequest::Result::done;
 }    
@@ -73,7 +73,7 @@ InterTaskRequest::Result StripTask::doFaderChange(void* pNothing)
 
     Trigger trigger{.type    = Trigger::eTriggerType::faderValue, 
                     .trigger = { .faderValue = fader.getCurrent() }};
-if (7!=num)    ui.update(trigger);
+    ui.update(trigger);
 
     return InterTaskRequest::Result::done;
 }    
@@ -216,10 +216,20 @@ void StripTask::run(void)
   setKeyColour(); // may cheat if not yet set by chooser
 
   // set the initial UI presentation on the display
-  if (99==num)
-    new(_ui.space) ScribbleTestRects; // placement new
-  else
-    new(_ui.space) ScribblePotArc; 
+  switch (num)
+  {
+    default:
+      new(_ui.space) ScribbleTestRects; // placement new
+      break;
+
+    case 3:
+      new(_ui.space) ScribbleThreePart; 
+      break;
+
+    case 7:
+      new(_ui.space) ScribblePotArc; 
+      break;
+  }
   ui.begin(scribble, cfg.scribble, num);
   
   while (1)
@@ -247,7 +257,8 @@ void StripTask::run(void)
             break;
 
         case UIclass::State::push:
-            if (ui.writeToDisplay().isInactive()) // will change state for us, or not
+            if (ui.writeToDisplay().isInactive()  // will change state for us, or not
+             && UIclass::State::push != ui.state) // if not, was already busy
                 wait = false; // active - wait for display task to finish
             break;
 
