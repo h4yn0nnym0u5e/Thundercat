@@ -69,11 +69,14 @@ InterTaskRequest::Result StripTask::doPotChange(void* pNothing)
 
 InterTaskRequest::Result StripTask::doFaderChange(void* pNothing)
 {
-    setDotCurrent();
-
     Trigger trigger{.type    = Trigger::eTriggerType::faderValue, 
                     .trigger = { .faderValue = fader.getCurrent() }};
-    ui.update(trigger);
+
+    if (fabs(trigger.trigger.faderValue - lastFader) > 0.001f)
+    {
+      ui.update(trigger);
+      lastFader = trigger.trigger.faderValue;
+    }
 
     return InterTaskRequest::Result::done;
 }    
@@ -82,14 +85,23 @@ InterTaskRequest::Result StripTask::doFaderChange(void* pNothing)
 InterTaskRequest::Result StripTask::doKeyChange(void* pButtonWithLED)
 {
     ButtonWithLED& theKey = *(ButtonWithLED*) pButtonWithLED;
+    theKey.setBrightness(theKey.isActive()?255:112);
 
     Trigger trigger{.type    = Trigger::eTriggerType::pButtonWithLED, 
                     .trigger = { .pButtonWithLED = &theKey }};
+            
+/*
+if (theKey.isChangedStatus())
+{
+  Serial.printf("%08X, %08X, %08X; %s status: %d\n", 
+          (uint32_t) &button,
+          (uint32_t) pButtonWithLED,
+          (uint32_t) &theKey,
+          theKey.name(), (int) theKey.getExtendedStatus());
+}
+//*/
     ui.update(trigger);
 
-  if (theKey.isChangedStatus())
-    Serial.printf("%s status: %d\n", theKey.name(), (int) theKey.getExtendedStatus());
-    
     return InterTaskRequest::Result::done;
 }
 
@@ -222,8 +234,11 @@ void StripTask::run(void)
       new(_ui.space) ScribbleTestRects; // placement new
       break;
 
-    case 2:
     case 3:
+      new(_ui.space) ScribbleThreePart; 
+      break;
+
+    case 2:
     case 5:
       new(_ui.space) ScribblePotPie; 
       break;

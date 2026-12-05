@@ -1045,6 +1045,8 @@ class StripTask : public FaderMonsterTask
 
     StripColours& cfg;
 
+    float lastFader{-99999.0f};
+
     LEDring<NUM_POTS> ring;   // our LED ring
     ContinuousPot& pot;       // ...continuous pot...
     FaderPot& fader;          // ...and fader...

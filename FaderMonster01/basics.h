@@ -706,6 +706,7 @@ class ButtonWithLED : public TouchStatus
     : led{_butLED}, getBit{_getBit}, txt{_txt}, index{_idx}
     {}
     void setPixel(uint32_t colour) { led.setPixel(colour); }
+    void setBrightness(uint8_t b)  { led.setBrightness(b); }
     const char* name(void) { return txt; }
     ButtonWithLED& update(void) { *((TouchStatus*) this) = getBit(); return *this; }    
 

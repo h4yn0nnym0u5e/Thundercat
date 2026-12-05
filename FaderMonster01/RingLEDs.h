@@ -270,11 +270,23 @@ class LEDring
 class ButtonLED {
     WS2812Serial& ledString;
     int num;
+    uint32_t colour;
+    uint8_t brightness{255};
+    uint32_t scale(uint32_t c, uint32_t s)
+    {
+        s++;
+        int r = (((c>>16) & 0xFF) * s)>>8;
+        int g = (((c>> 8) & 0xFF) * s)>>8;
+        int b = (((c    ) & 0xFF) * s)>>8;
+
+        return (r<<16) | (g<<8) | b;
+    }
   public:
     ButtonLED(WS2812Serial& _string, int _num) 
     : ledString{_string}, num{_num}
     {}
-    void setPixel(uint32_t colour) { ledString.setPixelColor(num, colour); }
+    void setPixel(uint32_t c) { ledString.setPixelColor(num, scale(colour = c, brightness)); }
+    void setBrightness(uint8_t b) { brightness = b; setPixel(colour); }
     void show(void) { ledString.show(); }
     bool busy(void) { return ledString.busy(); }
 };

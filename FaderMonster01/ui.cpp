@@ -529,6 +529,70 @@ bool UIpieSlice::draw(TFT_eSprite* pSprite)
     return result;
 }
 
+
+bool UIvBar::draw(TFT_eSprite* pSprite)
+{
+    bool result = false;
+
+    if (VALUE_NOT_SET == lastValue)
+    {
+        pSprite->fillRoundRect(x,y,w,h,5, colours.bg);
+        lastValue = -1.0f;
+        barH = 0;
+        result = true;
+    }
+
+    int newBarH = (value+1.0f) / 2.0f * h; // where we want bar to get to
+    if (abs(newBarH - barH) > 0)
+    {
+        if (newBarH > barH)
+        {
+            pSprite->setViewport(x,y+h-newBarH,w,newBarH-barH,false);
+            pSprite->fillRoundRect(x,y,w,h,5, colours.fg);
+
+        }
+        else
+        {
+            pSprite->setViewport(x,y+h-barH,w,barH-newBarH,false);
+            pSprite->fillRoundRect(x,y,w,h,5, colours.bg);
+        }
+        pSprite->resetViewport();
+
+        lastValue = value;
+        barH = newBarH;
+        result = true;
+    }
+
+    return result;
+}
+
+
+bool UIbutRect::draw(TFT_eSprite* pSprite)
+{
+    bool result = false;
+
+    if (VALUE_NOT_SET == lastValue)
+    {
+        pSprite->fillRoundRect(x,y,w,h,3, TFT_BLACK);
+        lastValue = -1.0f;
+        result = true;
+    }
+
+    bool newState = value > THRESHOLD, oldState = lastValue > THRESHOLD;
+
+    if (newState != oldState || result)
+    {
+        pSprite->fillRoundRect(x+border,y+border,w-border*2,h-border*2,3,
+                               newState?colours.fg:colours.bg);
+
+        lastValue = value;
+        result = true;
+    }
+
+    return result;
+}
+
+
 bool UItext::draw(TFT_eSprite* pSprite)
 {
     setFont(pSprite);
@@ -1257,6 +1321,98 @@ UIclass::State ScribblePotPie::update(Trigger trigger)
 
     return (state = result);
 }
+
+//==================================================================
+//
+//    888    888                               8888888b.                  888    
+//    888    888                               888   Y88b                 888    
+//    888    888                               888    888                 888    
+//    888888 88888b.  888d888 .d88b.   .d88b.  888   d88P 8888b.  888d888 888888 
+//    888    888 "88b 888P"  d8P  Y8b d8P  Y8b 8888888P"     "88b 888P"   888    
+//    888    888  888 888    88888888 88888888 888       .d888888 888     888    
+//    Y88b.  888  888 888    Y8b.     Y8b.     888       888  888 888     Y88b.  
+//     "Y888 888  888 888     "Y8888   "Y8888  888       "Y888888 888      "Y888 
+// 
+UIclass::State ScribbleThreePart::begin(TFT_eSprite& sprite, colours_t c, int _which)
+{
+    UIclass::begin(sprite, c, _which);
+    colours_t c2 = c;
+
+    c2.fg = TFT_eSPI::alphaBlend(64,c.fg,c.bg);
+    pCtls = &faderMonsterSettings.stripsConfig.controls[_which];
+
+    pSprite->fillScreen(TFT_BLACK);
+    pSprite->fillRoundRect(0,  0,240,240,5, c2.fg);
+    pSprite->fillRect(0, 80,240,110, TFT_BLACK);
+
+    pie.begin2(*this, c);
+    vBar.begin2(*this, c);
+    butRect.begin2(*this, c);
+
+    {
+        Textifier t{potLabel.getPtext()};
+        t.s(pCtls->pot.name).toTarget();
+        c2.bg = c2.fg; 
+        c2.fg = c.fg; // just in case - not used for now
+        potLabel.begin2(*this, c2);
+    }
+
+    {
+        Textifier t{butLabel.getPtext()};
+        t.s(pCtls->button.name).toTarget();
+        butLabel.begin2(*this, c2);
+    }
+    
+    c.bg = TFT_BLACK;
+    {
+        Textifier t{fadLabel.getPtext()};
+        t.s(pCtls->fader.name).toTarget();
+        fadLabel.begin2(*this, c);
+    }
+
+    return (state = State::push); // need to update display
+}
+
+
+UIclass::State ScribbleThreePart::update(Trigger trigger)
+{
+    UIclass::State result = UIclass::State::done;
+
+    switch (trigger.type)
+    {
+        default:
+            result = reject(trigger);
+            break;
+
+        case Trigger::eTriggerType::potValue:
+            currentTrigger = trigger;
+            if (pie.setValue(currentTrigger.trigger.potValue)
+             && pie.draw(pSprite))
+                result = UIclass::State::push;
+            break;
+
+        case Trigger::eTriggerType::faderValue:
+            currentTrigger = trigger;
+            if (vBar.setValue(currentTrigger.trigger.faderValue)
+             && vBar.draw(pSprite))
+                result = UIclass::State::push;
+            break;
+//*
+        case Trigger::eTriggerType::pButtonWithLED:
+        {
+            currentTrigger = trigger;
+            ButtonWithLED& ts = *currentTrigger.trigger.pButtonWithLED;
+            if (butRect.setValue(ts.isActive()?1.0f:-1.0f)
+             && butRect.draw(pSprite))
+                result = UIclass::State::push;
+        }
+            break;
+//*/            
+    }
+
+    return (state = result);
+}
+
 
 //==================================================================
 //
@@ -3311,6 +3467,29 @@ UIclass::State MainMIDIsettings::update(Trigger trigger)
     {
         default: // we don't react to that trigger type
             result = reject(trigger);
+            break;
+
+        //----------------------------------------------------------------------
+        case Trigger::eTriggerType::pButtonWithLED: // select strip based on key touch
+        {
+            currentTrigger = trigger; // keep the trigger and value(s)
+            ButtonWithLED& touch = *trigger.trigger.pButtonWithLED;
+            int strip = touch.index - BWL_KEYSW1_IDX;
+            if (strip < 0 || strip >= NUM_POTS) // not a strip key?
+            {
+                result = reject(trigger);       // reject it then
+                break;
+            }
+
+            int ctl = 2;
+            if (TouchStatus::eStatus::DOUBLE == touch.getExtendedStatus()) // valid touch pointer
+            {
+// Serial.printf("Select strip %d\n", strip);
+                selectStrip(strip, ctl); //ctlSelectButtons[0].getActive()); // point to controls we're editing            
+                result = State::next;
+                phase = pollStrips;
+            }
+        }
             break;
 
         //----------------------------------------------------------------------

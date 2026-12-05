@@ -362,9 +362,10 @@ void PotsTask::updateButtons(void)
   {
     if (ButtonsWithLEDs[i]->update().isChangedStatus())
     {
-      if (i<=BUTTON_LAST_MAIN) // a main control?
-        superTask.buttonChanged(*ButtonsWithLEDs[i]); // yes, tell supervisor task
-      else
+      //if (i<=BUTTON_LAST_MAIN) // a main control?
+      superTask.buttonChanged(*ButtonsWithLEDs[i]); // yes, tell supervisor task
+      //else
+      if (i>BUTTON_LAST_MAIN) // a strip control?
       {
         int keyNum = i - BWL_KEYSW1_IDX;
         if (keyNum>=0 && keyNum < NUM_POTS) // valid for a strip...

@@ -155,6 +155,11 @@ class TouchStatus
         return _isLatched();
     }
 
+    bool isActive(void)
+    {
+        return getExtendedStatus() >= eStatus::ON;
+    }
+
     void setLatchTriggers(eStatus set, eStatus clear)
     {
         setLatchStatus = set;

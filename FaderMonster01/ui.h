@@ -336,27 +336,92 @@ class UIbulgyTop : public UIelement
 
 class UIpieSlice : public UIelement
 {
-    float zeroPos; //!< degrees clockwise from 6 o'clock (library zero); -ve starts from 12 o'clock
-    float value, //!< current value, ±1.0 
+    float zeroPos;  //!< degrees clockwise from 6 o'clock (library zero); -ve starts from 12 o'clock
+    float value,    //!< current value, ±1.0 
           lastValue{VALUE_NOT_SET};
     static constexpr float MIN_DRAW_CHANGE{0.00005f};
   public:
     UIpieSlice(TFTcolours& _c,
-            int _x = 9, int _y = 9 , int _r = 40,
+            int _x = 9, int _y = 9, 
+            int _r = 40, // one pixel at circumference is ~1.5°
             float _zeroPos = 18.0f*2)
         : UIelement{_c,_x,_y,_r*2,_r*2,nullptr,nullptr},
           zeroPos{_zeroPos}, value{0.65f}
         {}
     bool draw(TFT_eSprite*);
+
     void begin2(UIclass& owner, TFTcolours& c)
     {
         lastValue = VALUE_NOT_SET;
         setColours(c); // could interpolate colours here
         draw(ownerSprite(owner));
     }
+
     bool setValue(float v) 
     {
-        bool result = fabs(v - lastValue) >= MIN_DRAW_CHANGE
+        bool result = fabs(v - lastValue) >= MIN_DRAW_CHANGE;
+        if (result) value = v; 
+        return result;
+    }
+    float getValue(void) { return value; }
+};
+
+
+class UIvBar : public UIelement
+{
+    int barH{0}; // last bar height drawn
+    float value, //!< current value, ±1.0 
+          lastValue{VALUE_NOT_SET};
+    static constexpr float MIN_DRAW_CHANGE{0.001f};
+  public:
+    UIvBar(TFTcolours& _c,
+            int _x = 15, int _y = 85 , int _w = 50, int _h = 100)
+        : UIelement{_c,_x,_y,_w,_h,nullptr,nullptr},
+          value{0.65f}
+        {}
+    bool draw(TFT_eSprite*);
+
+    void begin2(UIclass& owner, TFTcolours& c)
+    {
+        lastValue = VALUE_NOT_SET;
+        setColours(c); // could interpolate colours here
+        draw(ownerSprite(owner));
+    }
+
+    bool setValue(float v) 
+    {
+        bool result = fabs(v - lastValue) >= MIN_DRAW_CHANGE;        
+        if (result) value = v; 
+        return result;
+    }
+    float getValue(void) { return value; }
+};
+
+
+class UIbutRect : public UIelement
+{
+    float value, //!< current value, ±1.0 
+          lastValue{VALUE_NOT_SET};
+    static constexpr float THRESHOLD{0.0f};
+    static constexpr int border{2};
+  public:
+    UIbutRect(TFTcolours& _c,
+            int _x = 5, int _y = 200 , int _w = 70, int _h = 35)
+        : UIelement{_c,_x,_y,_w,_h,nullptr,nullptr},
+          value{-1.0f}
+        {}
+    bool draw(TFT_eSprite*);
+
+    void begin2(UIclass& owner, TFTcolours& c)
+    {
+        lastValue = VALUE_NOT_SET;
+        setColours(c); // could interpolate colours here
+        draw(ownerSprite(owner));
+    }
+
+    bool setValue(float v) 
+    {
+        bool result = fabs(v - lastValue) >= 0.001f
                    //&& fabs(value - v) >= 0.0001f
                    ;
         
@@ -383,12 +448,14 @@ class UItext : public UIelement
          ,datum{_datum}
         {}
     bool draw(TFT_eSprite*);
+
     void begin2(UIclass& owner, TFTcolours& c)
     {
         TFT_eSprite* pSprite = ownerSprite(owner);
         setColours(c); // could interpolate colours here
         draw(pSprite);
     }
+
     char* getPtext(void) { return &text[0]; }
 };
 //==================================================================
@@ -1088,14 +1155,43 @@ public:
     virtual InterTaskRequest& writeToDisplay(void) { return writeToScribble(); }
 };
 
+
+//==================================================================
+//
+//    888    888                               8888888b.                  888    
+//    888    888                               888   Y88b                 888    
+//    888    888                               888    888                 888    
+//    888888 88888b.  888d888 .d88b.   .d88b.  888   d88P 8888b.  888d888 888888 
+//    888    888 "88b 888P"  d8P  Y8b d8P  Y8b 8888888P"     "88b 888P"   888    
+//    888    888  888 888    88888888 88888888 888       .d888888 888     888    
+//    Y88b.  888  888 888    Y8b.     Y8b.     888       888  888 888     Y88b.  
+//     "Y888 888  888 888     "Y8888   "Y8888  888       "Y888888 888      "Y888 
+// 
+class ScribbleThreePart : public UIclass 
+{
+    UIpieSlice pie{colours,5,5,35};
+    UIvBar     vBar{colours};
+    UIbutRect  butRect{colours}; 
+
+    UItext potLabel{colours, 100,  0,140, 80, ML_DATUM, nullptr, FontSetter::BIG_LABEL};
+    UItext fadLabel{colours, 100, 85,140,100, ML_DATUM, nullptr, FontSetter::BIG_LABEL};
+    UItext butLabel{colours, 100,190,140, 50, ML_DATUM, nullptr, FontSetter::BIG_LABEL};
+    StripControls* pCtls;
+public:
+    virtual State begin(TFT_eSprite& sprite, colours_t c, int _which);
+    virtual State update(Trigger trigger);
+    virtual InterTaskRequest& writeToDisplay(void) { return writeToScribble(); }
+};
+
 //==================================================================
 //==================================================================
 class ScribbleDummy : public UIclass {};
 
 #define SCRIBBLE_UI_LIST \
     SCRIBBLE_UI_ENTRY(ScribbleTestRects, testRects) \
+    SCRIBBLE_UI_ENTRY(ScribbleThreePart, threePart) \
     SCRIBBLE_UI_ENTRY(ScribblePotArc, potArc) \
-    SCRIBBLE_UI_ENTRY(ScribblePotPie, threePart) 
+    SCRIBBLE_UI_ENTRY(ScribblePotPie, potPie) 
 
 union ScribbleUI
 {
