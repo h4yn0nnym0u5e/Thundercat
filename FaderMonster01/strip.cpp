@@ -222,10 +222,14 @@ void StripTask::run(void)
       new(_ui.space) ScribbleTestRects; // placement new
       break;
 
+    case 2:
     case 3:
-      new(_ui.space) ScribbleThreePart; 
+    case 5:
+      new(_ui.space) ScribblePotPie; 
       break;
 
+    case 0:
+    case 6:
     case 7:
       new(_ui.space) ScribblePotArc; 
       break;

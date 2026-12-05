@@ -287,6 +287,9 @@ class FontSetter
     static constexpr const uint8_t* RADIO_LABEL{NotoSansRegular16};
     static constexpr const uint8_t* TEXT_ENTRY{NotoSansRegular20};
     static constexpr const uint8_t* TITLE_BAR{NotoSansRegular24};
+    static constexpr const uint8_t* BIG_LABEL{NotoSansRegular36}; // 39px - want 44px really
+    static constexpr const uint8_t* BIG_CC{NotoSansRegular30}; // 32px - want 36px really
+    static constexpr const uint8_t* HUGE_VALUE{RamabhadraNumbers90}; // 93px
 };
 
 //================================================================

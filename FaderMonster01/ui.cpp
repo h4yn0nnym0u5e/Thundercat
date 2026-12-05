@@ -487,8 +487,8 @@ bool UIbulgyTop::draw(TFT_eSprite* pSprite)
     int x0 = w/2;
     int y0 = h + bulge - r;
 
-    pSprite->drawSmoothArc(x0,y0,r,r-bulge,360.0f - thetaDeg, thetaDeg, colours.bg, TFT_BLACK);
-    pSprite->fillRect(x,y,w,h,colours.bg);
+    pSprite->drawSmoothArc(x0,y0,r,r-bulge,360.0f - thetaDeg, thetaDeg, colours.fg, TFT_BLACK);
+    pSprite->fillRect(x,y,w,h,colours.fg);
     
     return true;
 }
@@ -527,6 +527,30 @@ bool UIpieSlice::draw(TFT_eSprite* pSprite)
     }
 
     return result;
+}
+
+bool UItext::draw(TFT_eSprite* pSprite)
+{
+    setFont(pSprite);
+    pSprite->setTextDatum(datum);
+    pSprite->setViewport(x,y,w,h);
+    pSprite->setTextColor(colours.txt, colours.bg, true);
+    pSprite->setTextPadding(currentWidth+4); // seems to lie!
+    pSprite->setTextWrap(false);
+
+    int32_t xo = 0, yo = 0;
+    switch (datum)
+    {
+        default: break;
+        case MC_DATUM: xo += w/2; yo += h/2; break;
+        case ML_DATUM:            yo += h/2; break;
+    }
+    pSprite->drawString(text,xo,yo);
+
+    pSprite->resetViewport();
+    currentWidth = pSprite->textWidth(text); // ready to overwrite next time
+
+    return true;
 }
 //==================================================================
 //    888               888    888                     
@@ -1153,28 +1177,56 @@ UIclass::State ScribblePotArc::update(Trigger trigger)
 
 //==================================================================
 //
-//    88888888888 888                               8888888b.                  888    
-//        888     888                               888   Y88b                 888    
-//        888     888                               888    888                 888    
-//        888     88888b.  888d888 .d88b.   .d88b.  888   d88P 8888b.  888d888 888888 
-//        888     888 "88b 888P"  d8P  Y8b d8P  Y8b 8888888P"     "88b 888P"   888    
-//        888     888  888 888    88888888 88888888 888       .d888888 888     888    
-//        888     888  888 888    Y8b.     Y8b.     888       888  888 888     Y88b.  
-//        888     888  888 888     "Y8888   "Y8888  888       "Y888888 888      "Y888 
-//   
-UIclass::State ScribbleThreePart::begin(TFT_eSprite& sprite, colours_t c, int _which)
+//                      888    8888888b.  d8b          
+//                      888    888   Y88b Y8P          
+//                      888    888    888              
+//    88888b.   .d88b.  888888 888   d88P 888  .d88b.  
+//    888 "88b d88""88b 888    8888888P"  888 d8P  Y8b 
+//    888  888 888  888 888    888        888 88888888 
+//    888 d88P Y88..88P Y88b.  888        888 Y8b.     
+//    88888P"   "Y88P"   "Y888 888        888  "Y8888  
+//    888                                              
+//    888                                              
+//    888                                              
+//
+UIclass::State ScribblePotPie::begin(TFT_eSprite& sprite, colours_t c, int _which)
 {
     UIclass::begin(sprite, c, _which);
+    colours_t c2 = c;
+    pCtl = &faderMonsterSettings.stripsConfig.controls[_which].pot;
 
     pSprite->fillScreen(TFT_BLACK);
-    top.begin2(*this, c);
+
+    c2.fg = TFT_eSPI::alphaBlend(64,c.fg,c.bg);
+    top.begin2(*this, c2);
     pie.begin2(*this, c);
 
+    {
+        Textifier t{label.getPtext()};
+        t.s(pCtl->name).toTarget();
+        c2.bg = c2.fg; 
+        c2.fg = c.fg; // just in case - not used for now
+        label.begin2(*this, c2);
+    }
+
+    c.bg = TFT_BLACK;
+    {
+        Textifier t{cc.getPtext()};
+        t.cc(pCtl->controlType, pCtl->controlNum).toTarget();
+        cc.begin2(*this, c);
+    }
+
+    {
+        Textifier t{valText.getPtext()};
+        t.s("34").toTarget();
+        valText.begin2(*this, c);
+    }
+    
     return (state = State::push); // need to update display
 }
 
 
-UIclass::State ScribbleThreePart::update(Trigger trigger)
+UIclass::State ScribblePotPie::update(Trigger trigger)
 {
     UIclass::State result = UIclass::State::done;
 
@@ -1185,7 +1237,14 @@ UIclass::State ScribbleThreePart::update(Trigger trigger)
             break;
 
         case Trigger::eTriggerType::nextPhase:
-            result = UIclass::State::done;
+            {
+                Textifier t{valText.getPtext()};
+                if (t.u(MIDItask::toInt(*pCtl, pie.getValue())).toTarget())
+                {
+                    valText.draw(pSprite);
+                    result = UIclass::State::push;
+                }
+            }
             break;
 
         case Trigger::eTriggerType::potValue:

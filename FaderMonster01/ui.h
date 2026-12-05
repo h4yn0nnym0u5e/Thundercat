@@ -331,8 +331,8 @@ class UIbulgyTop : public UIelement
         setColours(c); // could interpolate colours here
         draw(ownerSprite(owner));
     }
-
 };
+
 
 class UIpieSlice : public UIelement
 {
@@ -350,6 +350,7 @@ class UIpieSlice : public UIelement
     bool draw(TFT_eSprite*);
     void begin2(UIclass& owner, TFTcolours& c)
     {
+        lastValue = VALUE_NOT_SET;
         setColours(c); // could interpolate colours here
         draw(ownerSprite(owner));
     }
@@ -363,8 +364,33 @@ class UIpieSlice : public UIelement
         
         return result;
     }
+    float getValue(void) { return value; }
 };
 
+
+class UItext : public UIelement
+{
+    char text[MAX_TEXT_LEN]{0};
+    uint8_t datum;
+    int16_t currentWidth{0};
+  public:
+    UItext(TFTcolours& _c,
+            int _x = 0, int _y = 0 , int _w = 240, int _h = 68,
+            uint8_t _datum = TL_DATUM,
+            const GFXfont* _frf = nullptr, 
+            const uint8_t* _smf = nullptr)
+        : UIelement{_c,_x,_y,_w,_h,_frf,_smf}
+         ,datum{_datum}
+        {}
+    bool draw(TFT_eSprite*);
+    void begin2(UIclass& owner, TFTcolours& c)
+    {
+        TFT_eSprite* pSprite = ownerSprite(owner);
+        setColours(c); // could interpolate colours here
+        draw(pSprite);
+    }
+    char* getPtext(void) { return &text[0]; }
+};
 //==================================================================
 //    888               888    888                     
 //    888               888    888                     
@@ -1036,19 +1062,26 @@ class ScribblePotArc : public UIclass
 
 //==================================================================
 //
-//    88888888888 888                               8888888b.                  888    
-//        888     888                               888   Y88b                 888    
-//        888     888                               888    888                 888    
-//        888     88888b.  888d888 .d88b.   .d88b.  888   d88P 8888b.  888d888 888888 
-//        888     888 "88b 888P"  d8P  Y8b d8P  Y8b 8888888P"     "88b 888P"   888    
-//        888     888  888 888    88888888 88888888 888       .d888888 888     888    
-//        888     888  888 888    Y8b.     Y8b.     888       888  888 888     Y88b.  
-//        888     888  888 888     "Y8888   "Y8888  888       "Y888888 888      "Y888 
-//   
-class ScribbleThreePart : public UIclass 
+//                      888    8888888b.  d8b          
+//                      888    888   Y88b Y8P          
+//                      888    888    888              
+//    88888b.   .d88b.  888888 888   d88P 888  .d88b.  
+//    888 "88b d88""88b 888    8888888P"  888 d8P  Y8b 
+//    888  888 888  888 888    888        888 88888888 
+//    888 d88P Y88..88P Y88b.  888        888 Y8b.     
+//    88888P"   "Y88P"   "Y888 888        888  "Y8888  
+//    888                                              
+//    888                                              
+//    888                                              
+//
+class ScribblePotPie : public UIclass 
 {
     UIbulgyTop top{colours};
     UIpieSlice pie{colours};
+    UItext label{colours,  100,  0,140, 80, ML_DATUM, nullptr, FontSetter::BIG_LABEL};
+    UItext cc{colours,       0, 90,240, 50, MC_DATUM, nullptr, FontSetter::BIG_CC};
+    UItext valText{colours,  0,140,240,100, MC_DATUM, nullptr, FontSetter::HUGE_VALUE};
+    MIDIcontrolSetting* pCtl;
 public:
     virtual State begin(TFT_eSprite& sprite, colours_t c, int _which);
     virtual State update(Trigger trigger);
@@ -1062,7 +1095,7 @@ class ScribbleDummy : public UIclass {};
 #define SCRIBBLE_UI_LIST \
     SCRIBBLE_UI_ENTRY(ScribbleTestRects, testRects) \
     SCRIBBLE_UI_ENTRY(ScribblePotArc, potArc) \
-    SCRIBBLE_UI_ENTRY(ScribbleThreePart, threePart) 
+    SCRIBBLE_UI_ENTRY(ScribblePotPie, threePart) 
 
 union ScribbleUI
 {

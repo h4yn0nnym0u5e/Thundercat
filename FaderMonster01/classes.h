@@ -451,7 +451,7 @@ class MIDItask : public FaderMonsterTask
     
     void run(void) override;
     MIDIcontrolSetting& findSettings(MIDImessage& msg, FaderMonsterSettings& settings = faderMonsterSettings);
-    int toInt(MIDIcontrolSetting& ctl, float value);
+    static int toInt(MIDIcontrolSetting& ctl, float value);
     static int lastValues[(int) CTL_COUNT];
     int& lastSent(MIDImessage& msg);
     bool sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource);
