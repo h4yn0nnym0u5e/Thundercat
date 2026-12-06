@@ -107,7 +107,8 @@
 #define FMT_DP xFMT_DP(SCRIBBLE_DP)
 #define CHGTHR_DP xCHG_DP(SCRIBBLE_DP)
 
-#define MAIN_UI_STACK_SIZE 5
+#define MAIN_UI_STACK_SIZE   5
+#define LAZY_FLIP_TIME_MS  500 // time taken to flip UI when touch ends
 
 // -------------- FileSys --------------
 // This is in the MainLCD file, because 

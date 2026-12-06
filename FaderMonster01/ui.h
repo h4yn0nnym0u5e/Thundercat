@@ -374,8 +374,8 @@ class UIvBar : public UIelement
           lastValue{VALUE_NOT_SET};
     static constexpr float MIN_DRAW_CHANGE{0.001f};
   public:
-    UIvBar(TFTcolours& _c,
-            int _x = 15, int _y = 85 , int _w = 50, int _h = 100)
+    UIvBar(TFTcolours& _c, 
+            int _x = 13, int _y = 83 , int _w = 54, int _h = 104)
         : UIelement{_c,_x,_y,_w,_h,nullptr,nullptr},
           value{0.65f}
         {}
@@ -1158,6 +1158,59 @@ public:
 
 //==================================================================
 //
+//     .d888              888                  888888b.                    
+//    d88P"               888                  888  "88b                   
+//    888                 888                  888  .88P                   
+//    888888 8888b.   .d88888  .d88b.  888d888 8888888K.   8888b.  888d888 
+//    888       "88b d88" 888 d8P  Y8b 888P"   888  "Y88b     "88b 888P"   
+//    888   .d888888 888  888 88888888 888     888    888 .d888888 888     
+//    888   888  888 Y88b 888 Y8b.     888     888   d88P 888  888 888     
+//    888   "Y888888  "Y88888  "Y8888  888     8888888P"  "Y888888 888     
+//
+class ScribbleFaderBar : public UIclass 
+{
+    UIbulgyTop top{colours};
+    UIvBar vbar{colours,5,5,54,234};
+    UItext label{colours,   75,  0,165, 80, ML_DATUM, nullptr, FontSetter::BIG_LABEL};
+    UItext cc{colours,      50, 90,190, 50, MC_DATUM, nullptr, FontSetter::BIG_CC};
+    UItext valText{colours, 50,140,190,100, MC_DATUM, nullptr, FontSetter::HUGE_VALUE};
+    MIDIcontrolSetting* pCtl;
+public:
+    virtual State begin(TFT_eSprite& sprite, colours_t c, int _which);
+    virtual State update(Trigger trigger);
+    virtual InterTaskRequest& writeToDisplay(void) { return writeToScribble(); }
+};
+
+//==================================================================
+//
+//    888                           8888888b.                  888    
+//    888                           888   Y88b                 888    
+//    888                           888    888                 888    
+//    888888 888  888  888  .d88b.  888   d88P 8888b.  888d888 888888 
+//    888    888  888  888 d88""88b 8888888P"     "88b 888P"   888    
+//    888    888  888  888 888  888 888       .d888888 888     888    
+//    Y88b.  Y88b 888 d88P Y88..88P 888       888  888 888     Y88b.  
+//     "Y888  "Y8888888P"   "Y88P"  888       "Y888888 888      "Y888 
+// 
+class ScribbleTwoPart : public UIclass 
+{
+    UIpieSlice pie{colours};
+    UIvBar     vBar{colours,20,95,54,142};
+
+    UItext potLabel{colours, 100,  0,140, 60, ML_DATUM, nullptr, FontSetter::BIG_LABEL};
+    UItext potText{colours,  100, 60,140, 60, MC_DATUM, nullptr, FontSetter::BIG_VALUE};
+    UItext fadLabel{colours, 100,120,140, 60, ML_DATUM, nullptr, FontSetter::BIG_LABEL};
+    UItext fadText{colours,  100,180,140, 60, MC_DATUM, nullptr, FontSetter::BIG_VALUE};
+    StripControls* pCtls;
+public:
+    virtual State begin(TFT_eSprite& sprite, colours_t c, int _which);
+    virtual State update(Trigger trigger);
+    virtual InterTaskRequest& writeToDisplay(void) { return writeToScribble(); }
+};
+
+
+//==================================================================
+//
 //    888    888                               8888888b.                  888    
 //    888    888                               888   Y88b                 888    
 //    888    888                               888    888                 888    
@@ -1188,21 +1241,23 @@ public:
 class ScribbleDummy : public UIclass {};
 
 #define SCRIBBLE_UI_LIST \
-    SCRIBBLE_UI_ENTRY(ScribbleTestRects, testRects) \
-    SCRIBBLE_UI_ENTRY(ScribbleThreePart, threePart) \
-    SCRIBBLE_UI_ENTRY(ScribblePotArc, potArc) \
-    SCRIBBLE_UI_ENTRY(ScribblePotPie, potPie) 
+    SCRIBBLE_UI_ENTRY(ScribbleThreePart, threePart, 0) \
+    SCRIBBLE_UI_ENTRY(ScribblePotPie,    potPie,    1) \
+    SCRIBBLE_UI_ENTRY(ScribbleFaderBar,  faderBar,  2) \
+    SCRIBBLE_UI_ENTRY(ScribbleTwoPart,   twoPart,   3) \
+    SCRIBBLE_UI_ENTRY(ScribblePotArc,    potArc,    4) \
+    SCRIBBLE_UI_ENTRY(ScribbleTestRects, testRects, 5) 
 
 union ScribbleUI
 {
     ScribbleDummy  dummy;
-#define SCRIBBLE_UI_ENTRY(typ, nam) typ nam;
+#define SCRIBBLE_UI_ENTRY(typ, nam, flg) typ nam;
     SCRIBBLE_UI_LIST
 #undef SCRIBBLE_UI_ENTRY
 };
 
 enum {
-#define SCRIBBLE_UI_ENTRY(typ, nam) SCRIBBLE_UI_##typ,
+#define SCRIBBLE_UI_ENTRY(typ, nam, flg) SCRIBBLE_UI_##typ = flg,
     SCRIBBLE_UI_LIST
 #undef SCRIBBLE_UI_ENTRY
     SCRIBBLE_UI_COUNT

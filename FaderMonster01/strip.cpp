@@ -105,19 +105,30 @@ if (theKey.isChangedStatus())
     return InterTaskRequest::Result::done;
 }
 
-
+/**
+ * Use a change in pot of fader touch to flip the scribble UI.
+ * 
+ * Note that this implementation requires a very specific set of enum
+ * values to work as-is. This is to keep the logic and code simple for
+ * the time being; adding options will just need more flags, or
+ * more complex code.
+ * 
+ * We expect neither, one or both of the touches to be active, so
+ * we need to cater for four UI settings.
+ */
 InterTaskRequest::Result StripTask::doTouchChange(void* pTouchStatus)
 {
     TouchStatus& theTouch = *(TouchStatus*) pTouchStatus;
+    int touched = whichUI;
 
     // Distinguish fader and pot touches
     if (pTouchStatus == &potTouch)
     {
       ring.setPixel(10, theTouch?xWHITE:xBLACK,bright);
-      
-      Trigger trigger{.type    = Trigger::eTriggerType::pTouchStatus, 
-                      .trigger = { .pTouchStatus = &theTouch }};
-      ui.update(trigger);
+      if (theTouch.isActive())
+        touched |=  SCRIBBLE_UI_ScribblePotPie;
+      else
+        touched &= ~SCRIBBLE_UI_ScribblePotPie;
     }
     else if (pTouchStatus == &faderTouch)
     {
@@ -153,7 +164,28 @@ InterTaskRequest::Result StripTask::doTouchChange(void* pTouchStatus)
       }
 
       ring.setPixel(10, colour, bright);
+      if (theTouch.isActive())
+        touched |=  SCRIBBLE_UI_ScribbleFaderBar;
+      else
+        touched &= ~SCRIBBLE_UI_ScribbleFaderBar;
     }
+
+    switch (touched)
+    {
+      default: break;
+      case SCRIBBLE_UI_ScribbleThreePart:
+        flipTimer = 0;
+      case SCRIBBLE_UI_ScribbleTwoPart:
+      case SCRIBBLE_UI_ScribbleFaderBar:
+      case SCRIBBLE_UI_ScribblePotPie:
+        flipTo(touched);
+        break;
+    }
+
+    Trigger trigger{.type    = Trigger::eTriggerType::pTouchStatus, 
+                    .trigger = { .pTouchStatus = &theTouch }};
+    ui.update(trigger);
+
     return InterTaskRequest::Result::done;
 }    
 
@@ -231,11 +263,16 @@ void StripTask::run(void)
   switch (num)
   {
     default:
-      new(_ui.space) ScribbleTestRects; // placement new
+      new(_ui.space) ScribbleThreePart; // placement new
+      whichUI = SCRIBBLE_UI_ScribbleThreePart;
+      break;
+/*
+    case 1:
+      new(_ui.space) ScribbleFaderBar; 
       break;
 
     case 3:
-      new(_ui.space) ScribbleThreePart; 
+      new(_ui.space) ScribbleTestRects; 
       break;
 
     case 2:
@@ -248,14 +285,45 @@ void StripTask::run(void)
     case 7:
       new(_ui.space) ScribblePotArc; 
       break;
+*/      
   }
   ui.begin(scribble, cfg.scribble, num);
   
+  // we're responsible solely for the UI - real-time MIDI etc.
+  // is dealt with separately by a high-priority task
   while (1)
   {
-    bool wait = true;
-    // we're responsible solely for the UI - real-time MIDI etc.
-    // is dealt with separately by a high-priority task
+      bool wait = true;
+
+      // see if we need to change the UI appearance
+      if (flipui)
+      {
+        bool flipStillNeeded = false; // usually...
+        switch (targetUI)
+        {
+          default:
+          case SCRIBBLE_UI_ScribbleTestRects: new(_ui.space) ScribbleTestRects; break;
+          case SCRIBBLE_UI_ScribbleFaderBar:  new(_ui.space) ScribbleFaderBar;  break;
+          case SCRIBBLE_UI_ScribblePotPie:    new(_ui.space) ScribblePotPie;    break;
+          case SCRIBBLE_UI_ScribblePotArc:    new(_ui.space) ScribblePotArc;    break;
+          case SCRIBBLE_UI_ScribbleTwoPart:   new(_ui.space) ScribbleTwoPart;   break;
+
+          case SCRIBBLE_UI_ScribbleThreePart:
+            if (flipTimer >= LAZY_FLIP_TIME_MS)
+              new(_ui.space) ScribbleThreePart;
+            else
+              flipStillNeeded = true;
+            break;
+        }
+
+        flipui = flipStillNeeded;
+        if (!flipStillNeeded)
+        {
+          whichUI = targetUI;
+          ui.begin(scribble, cfg.scribble, num);
+        }
+    }
+
     [[maybe_unused]] uint32_t pollInterval = ui.poll(); // allow UI to do internally-timed stuff
     switch (ui.state)
     {

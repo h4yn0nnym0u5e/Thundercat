@@ -1077,6 +1077,11 @@ class StripTask : public FaderMonsterTask
     // display UI
     ScribbleUIholder _ui;
     UIclass& ui;
+
+    bool flipui{false};
+    int whichUI, targetUI;
+    elapsedMillis flipTimer;
+
   public:
     StripTask(const char* _name, 
               configSTACK_DEPTH_TYPE _stackDepth, 
@@ -1107,6 +1112,8 @@ class StripTask : public FaderMonsterTask
     static StripTask& getStripTask(int n) { return *tasks[n]; }
     static TouchStatus& getStripPotTouch(int n) { return tasks[n]->potTouch; }
     static TouchStatus& getStripFaderTouch(int n) { return tasks[n]->faderTouch; }
+    static ContinuousPot& getStripPot(int n) { return tasks[n]->pot; }
+    static FaderPot& getStripFader(int n) { return tasks[n]->fader; }
     
     void run(void) override;
 
@@ -1166,6 +1173,21 @@ class StripTask : public FaderMonsterTask
         RequestQueue<StripTask, requestPayload>::queueEntry entry{&uiReq, payload};
 
         return reqQueue.request(entry, 0);
+    }
+
+    bool flipUI(bool force = false) { return /* (0 == UIstackIndex || force)? */(flipui = true) /* :false */ ; }
+    void flipTo(int ui = -1, bool force = false) 
+    { 
+        // make a valid UI number
+        if (ui < 0)
+            ui = whichUI+1;
+        ui = ui % SCRIBBLE_UI_COUNT;
+
+        // flip if needed
+        if (ui != whichUI && flipUI(force)) 
+        { 
+            targetUI = ui; 
+        } 
     }
 
     int num; // which strip this is (0-7)
