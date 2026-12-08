@@ -24,8 +24,8 @@
 
 // Port expanders
 #define DPEX_CS    4
-#define DPEX1_INT 30
-#define DPEX2_INT 31
+// #define DPEX1_INT 30
+// #define DPEX2_INT 31
 
 #define DPEX_SPI SPI1 // shared with ADCs
 
@@ -96,20 +96,20 @@
 #define SCRIBBLE_SPI SPI
 
 // SmartKnob serial
-#define SK_RX 29
-#define SK_TX 28
+#define SK_RX 28 // connected to TX1 / IO17 on ESP32
+#define SK_TX 29 // connected to RX1 / IO18 on ESP32
 
 #define SK_SERIAL Serial7
-#define SK_I2C Wire // unused
+// #define SK_I2C Wire // unused
 
 // USB+Power I/O (optional, currently use port expanders)
-#define USB_T_1 3
+// #define USB_T_1 3
 #define USB_T_2  5 // main LCD backlight
 #define USB_T_3 24 // regulator enables (3V3 + 2x 5V)
 #define USB_T_4 25 // 6V enable: active high *** used ***
 
 // spare for debug (for now - caution!)
-//#define DBG1  3
+#define DBG1  3
 #define DBG2  8 // Serial2 Tx
 #define DBG3  9
 
