@@ -995,16 +995,19 @@ void setup()
   Serial.flush();
   Serial.println("#################################################");
 //*/
+
+  //------- early port expander stuff ------------------
   // some startup things are on the port expanders
   // do this before 6V, as it seems to power straight off sometimes!
   initDPEX();
-  SET_BIT_NOW(ADCS_RESET, false);
-  SET_BIT_NOW(LCD_RESET, false);
+  SET_BIT_NOW(ADCS_RESET, true);
+  SET_BIT_NOW(LCD_RESET, true);
 
+  //--------- debug: shouldn't need Serial -------------
   // setup() never exits, so add braces to avoid eating stack
   {
     bool togl = true;
-    while (!Serial)
+    while (!Serial) // flash power button LED until Serial connects
     {
       SET_BIT_NOW(POWER_LED, togl);
       togl = !togl;
@@ -1015,7 +1018,7 @@ void setup()
     
 
   Serial.print("\n\n*************************************************************");
-  Serial.printf("\n[%lu]\n" __FILE_NAME__ "; Teensyduino %.2f; " __DATE__ " " __TIME__ "\n", micros(), (float) TEENSYDUINO / 100.0f);
+  Serial.printf("\n[%lu] Serial connected\n" __FILE_NAME__ "; Teensyduino %.2f; " __DATE__ " " __TIME__ "\n", micros(), (float) TEENSYDUINO / 100.0f);
   printSketchInfo();
   {
     char buf[11];
@@ -1023,6 +1026,7 @@ void setup()
     Serial.printf("Teensy serial number is: %s\n", buf);
     printLibraryInfo();
   }
+
   // debug pins for scope:
   /*
   pinMode(DBG1, arduino::OUTPUT);
@@ -1034,40 +1038,44 @@ void setup()
   pinMode(DBG3, arduino::OUTPUT);
   //*/
 
-  // MIDI serial
+  //------ MIDI serial ---------------------------------
   // Initialise here because the Rx pin is used for something else
 #if !defined(DBG_SERIAL_8)
   MIDIbegin();
 #endif // defined(DBG_SERIAL_8)
 
-  // enable 6V...
+  //------------- power sequencing ---------------------
+  // ensure regulators don't start when 6V is enabled...
+  pinMode(REG_EN, arduino::OUTPUT);
+  digitalWriteFast(REG_EN, arduino::LOW);
+
+  // ...now enable 6V...
   pinMode(EN_6V, arduino::OUTPUT);
-  digitalWriteFast(EN_6V, arduino::LOW);
-  delay(500); // wait for it to stabilise (?)
-  digitalWriteFast(EN_6V, arduino::HIGH);
-  delay(500); // wait for it to stabilise (?)
+  digitalWriteFast(EN_6V, arduino::LOW); // first disable
+  delay(5); // wait for it to stabilise (?)
+  digitalWriteFast(EN_6V, arduino::HIGH); // then enable
+  delay(25); // wait for it to stabilise (?)
 
   // ...and regulators
   pinMode(REG_EN, arduino::OUTPUT);
   digitalWriteFast(REG_EN, arduino::HIGH);
-  delay(500); // wait for them to stabilise (?)
+  delay(25); // wait for them to stabilise (?)
+  //----------------------------------------------------
 
-  // more startup things on the port expanders:
-  SET_BIT_NOW(ADCS_RESET, true);
-  SET_BIT_NOW(LCD_RESET, true);
-
-  //ADCsReset();
+  // apply reset pulse to ADCs
+  ADCsReset();
 
   // don't do this: the GT911 needs a specific sequence!
   // scribbleReset();
 
-  // switch display backlights off
+  //-------- switch display backlights off -------------
   pinMode(SCRIBBLE_BL, arduino::OUTPUT);
   digitalWriteFast(SCRIBBLE_BL, arduino::LOW);
   pinMode(MAINLCD_BL, arduino::OUTPUT);
   digitalWriteFast(MAINLCD_BL, arduino::LOW);
   
 
+  //------------ create tasks --------------------------
   // hardware "server" tasks - independent of one another
   touchTask.create(); // creates task - doesn't start it
   touchADCtask.create();
@@ -1087,6 +1095,7 @@ void setup()
   vTaskStartScheduler(); // start all tasks - the mayhem begins!
 }
 
+
 WHICHMEM
 static void getSerialNumber(char* sernum)
 {
@@ -1095,13 +1104,14 @@ static void getSerialNumber(char* sernum)
     sernum[i] = usb_string_serial_number.wString[i];
   sernum[10] = 0;    
 }
+
 //================================================================
 void loop() {} // keep Arduino happy
 
 // Run a FaderMonsterTask
 WHICHMEM
-void taskRoot(void* pfmt)
+void taskRoot(void* pFaderMonsterTask)
 {
-  FaderMonsterTask& fmt = *((FaderMonsterTask*) pfmt);
-  fmt.run();
+  FaderMonsterTask& theTask = *((FaderMonsterTask*) pFaderMonsterTask);
+  theTask.run();
 }
