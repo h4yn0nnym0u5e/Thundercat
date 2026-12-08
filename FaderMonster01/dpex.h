@@ -16,7 +16,6 @@
 
 extern void initDPEX(void);
 extern void writeU5(uint8_t reg, uint8_t val);
-extern void scribbleReset(void);
 extern void ADCsReset(void);
 
 class DPex

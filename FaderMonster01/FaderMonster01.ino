@@ -1001,8 +1001,7 @@ void setup()
   // do this before 6V, as it seems to power straight off sometimes!
   initDPEX();
   SET_BIT_NOW(ADCS_RESET, true);
-  SET_BIT_NOW(LCD_RESET, true);
-
+  
   //--------- debug: shouldn't need Serial -------------
   // setup() never exits, so add braces to avoid eating stack
   {

@@ -93,7 +93,7 @@ bool AT42QT2120_Wire::read(uint8_t* buf, int n)
 //-----------------------------------------------------------
 void AT42QT2120_Wire_Async::begin(uint32_t frequency)
 {
-  Serial.printf("AT42QT2120_Wire_Async::begin; address = 0x%02X\n", addr);
+  Serial.printf("[%u] AT42QT2120_Wire_Async::begin; address = 0x%02X\n", micros(), addr);
   theWire.begin(frequency);
 
   uint8_t dummy{0};
@@ -318,7 +318,8 @@ void TouchTask::initTouch(void)
 //     "Y888 "Y888888  88888P' 888  888 
 //
 //* 
-#define SET_LED(colour)  rings.setPixel(1,10, colour, 10)
+//#define SET_LED(colour)  rings.setPixel(1,10, colour, 10)
+#define SET_LED(colour)  buttonWithLED_MAIN_FN.setPixel(colour)
 /*/
 #define SET_LED(...)
 //*/
@@ -326,18 +327,14 @@ void TouchTask::run(void)
 {
   uint32_t whichISR = 0;
   vTaskDelay(5);
-  //*
-  initTouch();        // GT911 breaks pots touch :-(
-  /*/
-  supplyValid = true; // fake it for now
-  //*/
-  startGT911(xTaskGetCurrentTaskHandle());
+  startGT911(xTaskGetCurrentTaskHandle()); // resets GT911 and LCDs
+  initTouch();        // GT911 start breaks pots touch :-(
 
   while (1)
   {
 SET_LED(xRED);
     reqQueue.executeRequest(*this, 0); // execute any pending requests (calibration)
-SET_LED(xORANGE);
+SET_LED(xPURPLE);
 
     if (pdTRUE == xTaskNotifyWait(0UL, UINT32_MAX, &whichISR, 2)) // wait for notification from touch ISR
     {
@@ -369,7 +366,7 @@ SET_LED(xPINK);
           superTask.updateMainTouch(GT911req, lastTouch, 0);
           //xTaskNotifyGive(handleMainLCD); // wake up Main LCD task to deal with touch
         }
-SET_LED(xPURPLE);
+SET_LED(xORANGE);
       }
     }
     

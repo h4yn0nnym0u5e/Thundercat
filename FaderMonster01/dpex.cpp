@@ -69,19 +69,6 @@ void DPex::read16async(uint8_t reg, EventResponderRef event_responder)
 }
 
 
-#define _GET_DPEX_MASK(u,p,b,d) (1<<b)
-#define GET_DPEX_MASK(dp) _GET_DPEX_MASK(dp)
-void scribbleReset(void)
-{
-  // Already set in setup()
-  // SET_BIT_NOW(LCD_RESET, 1);
-  // delay(20);
-  SET_BIT_NOW(LCD_RESET, 0);
-  delay(1);
-  SET_BIT_NOW(LCD_RESET, 1);
-  delay(1);
-}
-
 void ADCsReset(void)
 {
   // Already set in setup()
