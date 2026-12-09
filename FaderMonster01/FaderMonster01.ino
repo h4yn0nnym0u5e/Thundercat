@@ -125,8 +125,14 @@ bool dbgWritten;
 
 void  dw(int p, int v) { digitalWrite(p,v); }
 void dlus(uint32_t t) { delayMicroseconds(t); }
-#define noDBG_SERIAL_8
-void sb(uint8_t b) { Serial8.write(b); }
+#define noDBG_SERIAL Serial8
+
+#if defined(DBG_SERIAL)  
+void sb(uint8_t b) { DBG_SERIAL.write(b); }
+#else
+void sb(uint8_t b) {}
+#endif // defined(DBG_SERIAL)  
+
 #define WIRE1_HARDWARE LPI2C3_
 #define WIRE1_IRQNUM IRQ_LPI2C3
 #define WIRE_DUMP(hw) \
@@ -1026,22 +1032,22 @@ void setup()
     printLibraryInfo();
   }
 
-  // debug pins for scope:
-  /*
+  //------- debug pins for scope -----------------------
+  //*
   pinMode(DBG1, arduino::OUTPUT);
   pinMode(DBG2, arduino::OUTPUT);
-#if defined(DBG_SERIAL_8)  
-  Serial8.begin(2'000'000);
+#if defined(DBG_SERIAL)  
+  DBG_SERIAL.begin(2'000'000);
   pinMode(34,arduino::INPUT);
-#endif // defined(DBG_SERIAL_8)  
+#endif // defined(DBG_SERIAL)  
   pinMode(DBG3, arduino::OUTPUT);
-  //*/
+  //*/--------------------------------------------------
 
   //------ MIDI serial ---------------------------------
   // Initialise here because the Rx pin is used for something else
-#if !defined(DBG_SERIAL_8)
+#if !defined(DBG_SERIAL)
   MIDIbegin();
-#endif // defined(DBG_SERIAL_8)
+#endif // defined(DBG_SERIAL)
 
   //------------- power sequencing ---------------------
   // ensure regulators don't start when 6V is enabled...
@@ -1086,9 +1092,9 @@ void setup()
 
   // "client" tasks
   StripTask::CreateTasks(); // ...the strip...
-#if !defined(DBG_SERIAL_8)
+#if !defined(DBG_SERIAL)
   midiTask.create(); // ...and MIDI tasks
-#endif // !defined(DBG_SERIAL_8)
+#endif // !defined(DBG_SERIAL)
   superTask.create();
 
   vTaskStartScheduler(); // start all tasks - the mayhem begins!

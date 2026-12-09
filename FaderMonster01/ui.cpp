@@ -2795,18 +2795,20 @@ UIclass::State MainColourPicker::update(Trigger trigger)
                     phase = doGradients;
                     break;
 
-                case doGradients:
+                case doGradients: // draw both text and background gradients
                     gradients(240,280, 20,20,200, hue);
-                    phase = doMarkText;
-                    break;
+                    [[fallthrough]] // fall through to markers, to avoid flickering
 
-                case doMarkText:
+                case doMarkText: // draw text gradient marker
                     if (!gradientOnly) newLevel = textLevel;
                     textColour = markGradient(240,20,20,200, hue,TFT_WHITE, 9, newLevel, textLevel);
-                    phase = gradientOnly?doDrawColours:doMarkBg;
-                    break;
+                    //phase = gradientOnly?doDrawColours:doMarkBg;
+                    phase = doDrawColours;
+                    if (gradientOnly) // not drawing both markers
+                        break;
+                    [[fallthrough]] // fall through to other marker, to avoid flickering
 
-                case doMarkBg:
+                case doMarkBg: // draw background gradient marker
                     if (!gradientOnly) newLevel = bgLevel;
                     bgColour = markGradient(280,20,20,200, hue,TFT_BLACK, 9, newLevel, bgLevel);
                     phase = doDrawColours;
@@ -2833,9 +2835,7 @@ UIclass::State MainColourPicker::update(Trigger trigger)
             break;
     }
 
-    state = result; // hang on to result for later
-
-    return result;
+    return (state = result); // hang on to result for later
 }
 
 //==================================================================
@@ -3453,7 +3453,6 @@ UIclass::State MainExprTune::update(Trigger trigger)
                     break;
             }
             break;
-
     }
     return (state = result); // save and return state
 }
