@@ -2,6 +2,7 @@
 ## Main PCB v 1.12 ##
  - I: R56 -> 9k1; reduce spurious +6V_PGOOD LED illumination 
  - II: I + R18 / R51 / R54 / R55 / R17 / R50 / R81 -> 33R (or 36R or 39R) - speed up SPI edges; scribble now OK at 60MHz; main display OK on FlexIOSPI at 60MHz; MRAM OK (usually...)
+ - III: drive R56 (now 9k1) from Teensy pin 24 (USB_T_3)
 
 ## Power switch ##
 First batch incorrectly wired 
@@ -17,10 +18,10 @@ Check cable - top / bottom rows need swapping
 
 ## Main LCD v1.02 ##
 Check cable - wiring reversed
-Change R10 / R11 to 2k2
+- I: Change R10 / R11 to 2k2
 
 ## Pot board v1.03 ##
-Add 15pF series caps to touch lines
+- I: Add 15pF series caps to touch lines
 
 ## Nav board v1.01 ##
 Check cable - wiring reversed
