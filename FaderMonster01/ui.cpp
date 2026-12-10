@@ -438,6 +438,18 @@ bool UIclass::writeFinished(void)
 }
 
 
+/*
+    Used SmartKnob colours
+      0 - red    : coarse / strong / 0-31
+    200 - pruple : unbounded / no detents
+     45 - yellow : return-to-centre
+     25 - orange : fine / detents / 0-255
+     90 - green  : coarse / weak / 0-31
+
+    Custom
+    140 - cyan   : fine / detents / 0-127  
+
+*/ 
 /**
  * Set SmartKnob into a "fine-tune CC" mode.
  * (or other 0-127 value )
@@ -452,6 +464,21 @@ void UIclass::setSmartKnobFine(const char* legend, int initValue)
     UIsmartConfig.position_width_radians = 2.0 * PI / 180;
     strcpy(UIsmartConfig.text, legend);
     UIsmartConfig.led_hue = 140; //cyan
+
+    pushSmartKnob();
+}
+
+/**
+ * Set SmartKnob into a "pitch bend" mode.
+ * (or other ±1.0 value )
+ */
+WHICHMEM
+void UIclass::setSmartKnobBend(const char* legend)
+{
+
+    UIsmartConfig = SmartKnobTask::configs[2]; // hacky hack...
+    strcpy(UIsmartConfig.text, legend);
+    // UIsmartConfig.led_hue = 45; // yellow
 
     pushSmartKnob();
 }
@@ -2797,7 +2824,7 @@ UIclass::State MainColourPicker::update(Trigger trigger)
 
                 case doGradients: // draw both text and background gradients
                     gradients(240,280, 20,20,200, hue);
-                    [[fallthrough]] // fall through to markers, to avoid flickering
+                    // fall through to markers, to avoid flickering
 
                 case doMarkText: // draw text gradient marker
                     if (!gradientOnly) newLevel = textLevel;
@@ -2806,7 +2833,7 @@ UIclass::State MainColourPicker::update(Trigger trigger)
                     phase = doDrawColours;
                     if (gradientOnly) // not drawing both markers
                         break;
-                    [[fallthrough]] // fall through to other marker, to avoid flickering
+                    // fall through to other marker, to avoid flickering
 
                 case doMarkBg: // draw background gradient marker
                     if (!gradientOnly) newLevel = bgLevel;
@@ -3900,3 +3927,54 @@ UIclass::State MainMIDIsettings::update(Trigger trigger)
     return (state = result); // save and return state
 }
 
+//==================================================================
+//    Y88b   d88P Y88b   d88P                        888                    888 
+//     Y88b d88P   Y88b d88P                         888                    888 
+//      Y88o88P     Y88o88P                          888                    888 
+//       Y888P       Y888P  .d8888b .d88b.  88888b.  888888 888d888 .d88b.  888 
+//       d888b        888  d88P"   d88""88b 888 "88b 888    888P"  d88""88b 888 
+//      d88888b       888  888     888  888 888  888 888    888    888  888 888 
+//     d88P Y88b      888  Y88b.   Y88..88P 888  888 Y88b.  888    Y88..88P 888 
+//    d88P   Y88b     888   "Y8888P "Y88P"  888  888  "Y888 888     "Y88P"  888 
+// 
+UIclass::State MainXYcontrol::begin(TFT_eSprite& sprite, colours_t c)
+{
+    UIclass::begin(sprite, c);
+
+    pSprite->fillScreen(TFT_NAVY);
+
+    setSmartKnobBend("Pitch bend");
+    touchTask.sendMIDI(true);
+    smartKnobTask.sendMIDI(true);
+
+    return (state = UIclass::State::push);
+}
+
+UIclass::State MainXYcontrol::update(Trigger trigger)
+{
+    State result = State::done;
+
+    switch (trigger.type)
+    {
+        default: result = reject(trigger); break;
+
+        case Trigger::eTriggerType::touchPoint:
+        {
+            GTPoint& rawPoint = trigger.trigger.touchPoint; 
+            // I can't accept scaled. We need raw data, I'm afraid...
+            rawPoint = touchTask.getLastRawTouch();
+
+            if (isNewTouch(trigger))
+            {
+                currentTrigger = trigger;
+                // raw data has x running from bottom to top,
+                // and y from left to right, range 0-959
+Serial.printf("x:%d y:%d\n", rawPoint.y, rawPoint.x); // X and Y are swapped!
+            }
+            result = State::done;
+        }
+            break;
+    }
+
+    return (state = result);
+}

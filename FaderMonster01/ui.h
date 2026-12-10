@@ -144,6 +144,7 @@ class UIclass
     void pushSmartKnob(void);
     void popSmartKnob(void);
     void setSmartKnobFine(const char* legend, int initValue);
+    void setSmartKnobBend(const char* legend);
     void setSmartKnobValue(int value);
 
     // general utilities
@@ -1758,6 +1759,27 @@ class MainMIDIsettings : public UIclass
     }
 };
 
+
+//==================================================================
+//    Y88b   d88P Y88b   d88P                        888                    888 
+//     Y88b d88P   Y88b d88P                         888                    888 
+//      Y88o88P     Y88o88P                          888                    888 
+//       Y888P       Y888P  .d8888b .d88b.  88888b.  888888 888d888 .d88b.  888 
+//       d888b        888  d88P"   d88""88b 888 "88b 888    888P"  d88""88b 888 
+//      d88888b       888  888     888  888 888  888 888    888    888  888 888 
+//     d88P Y88b      888  Y88b.   Y88..88P 888  888 Y88b.  888    Y88..88P 888 
+//    d88P   Y88b     888   "Y8888P "Y88P"  888  888  "Y888 888     "Y88P"  888 
+// 
+class MainXYcontrol : public UIclass 
+{    
+    GTPoint rawPoint;
+  public:
+    virtual State begin(TFT_eSprite& sprite, colours_t c);
+    virtual State update(Trigger trigger);
+    virtual InterTaskRequest& writeToDisplay(void) { return writeToMainLCD(); }
+};
+
+//==================================================================
 //==================================================================
 class MainDummy : public UIclass {};
 class MainFlipLimit : public UIclass {};
@@ -1766,6 +1788,7 @@ class MainFlipLimit : public UIclass {};
 
 #define MAIN_UI_LIST \
     MAIN_UI_ENTRY(MainColourPicker, colourPicker) \
+    MAIN_UI_ENTRY(MainXYcontrol, XYcontrol) \
     MAIN_UI_ENTRY(MainTestRects, testRects) \
     MAIN_UI_ENTRY(MainSceneFiler, testScroller) \
     MAIN_UI_ENTRY(MainExprTune, expr) \

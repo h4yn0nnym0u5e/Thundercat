@@ -172,7 +172,7 @@ int buttonReleased = -1;
 
 void TouchTask::processGT911(int n)
 {
-  GTPoint p = Touchscreen.getPoint(n);
+  GTPoint p = lastRawTouch = Touchscreen.getPoint(n);
 
   // hacky compensation for library bugs:
   int x = p.y/3, y = 240-p.x/4;

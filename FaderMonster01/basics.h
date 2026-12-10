@@ -77,6 +77,16 @@ class InterTaskRequest
         return *this;
     }
 
+    InterTaskRequest& waitComplete(uint32_t timeout = 10)
+    {
+        elapsedMillis em = 0;
+
+        while (!isFinished() && em < timeout)
+            vTaskDelay(1);
+        
+        return *this;
+    }
+
     //! force status to inactive
     void setInactive(void) { status = inactive; }
 
@@ -235,12 +245,14 @@ struct SmartKnobReport
     int32_t position;
     float   sub_position;
     bool    isInteger;
+    bool    isNew;
     int32_t min, max; // min and max values
 };
 
 struct SmartKnobConfigStackEntry
 {
     PB_SmartKnobConfig config;
+    bool sendingMIDI;
 };
 
 //! record of MIDI request sent for each controller

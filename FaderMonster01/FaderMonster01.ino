@@ -105,7 +105,20 @@ void printTaskStates(void)
                 LPI2C3_MCFGR1
               );
   freertos::print_ram_usage();
-  }
+}
+
+SmartKnobReport lastSKreport;
+int SKcount;
+void printUIstate(void)
+{
+  Serial.printf("Touch: %s; SmartKnob: %s, %d (%d @ %d), stack %d; Super: UI %d, target %d, flip %s\n",
+                touchTask.sendingMIDI()?"MIDI":"normal",
+                smartKnobTask.sendingMIDI()?"MIDI":(superTask.ui.ownsSmartKnob?"UI":"normal"), 
+                  smartKnobTask.last_position, lastSKreport.position, SKcount, smartKnobTask.configStackPointer, 
+                superTask.whichUI, superTask.targetUI, superTask.flipui?"set":"clear"
+    );
+}
+//================================================================
 
 //================================================================
 //         888          888                        
@@ -237,6 +250,8 @@ WHICHMEM
 InterTaskRequest::Result SuperTask::doProcessSmartKnob(void* pSKreport)
 {
   SmartKnobReport& skReport = *((SmartKnobReport*) pSKreport);
+lastSKreport = skReport;
+SKcount++;
 
   if (ui.ownsSmartKnob)
   {
@@ -251,7 +266,7 @@ InterTaskRequest::Result SuperTask::doProcessSmartKnob(void* pSKreport)
       {
         if (skReport.max != 255) // don't use fine values for flipping UI
         {
-          //Serial.printf("[%lu] : Position: %d\n", skReport.ms, skReport.position);
+// Serial.printf("[%lu] : Position: %d\n", skReport.ms, skReport.position);
           flipTo(skReport.position % MAIN_UI_MainFlipLimit);
         }
       }
@@ -406,6 +421,46 @@ void SuperTask::rearmPowerButton(void)
 //    888  888  888 "Y888888 888 888  888 88888888 "Y8888P"  8888888P"  
 // 
 /**
+ * Tell relevant tasks they should send output to MIDI task.
+ * This is called on UI switch, and the begin() method should request
+ * the tasks to make any required changes. As they don't know when they
+ * exit, we have to deal with that here.
+ */
+WHICHMEM
+bool SuperTask::sendMIDI(bool b)
+{
+  bool result = sendingMIDI();
+
+  FaderMonsterTask::sendMIDI(b); // keep our own record
+  touchTask.sendMIDI(b);
+  smartKnobTask.sendMIDI(b);
+
+  if (result && !b) // stopping MIDI
+  {
+    smartKnobTask.popConfig(generalRequest); // UI will have pushed to "pitch bend"
+  }
+
+  return sendingMIDI();
+} 
+
+/**
+ * Force SmartKnob to specific position.
+ * If it's in pitchbend / return-to-centre mode this doesn't work
+ * directly, so we have to pop it to its previous mode.
+ */
+void SuperTask::forceSmartKnobPosition(int n)
+{
+  if (smartKnobTask.sendingMIDI())
+  {
+    smartKnobTask.popConfig(generalRequest);
+    generalRequest.waitComplete(); // default is 10ms
+  }
+  smartKnobTask.setPosition(generalRequest, n);
+  smartKnobTask.sendMIDI(false);
+  ui.ownsSmartKnob = false; // no longer owns it, allow SK message to flip
+}
+
+/**
  * Process the supervisor task's UI (main LCD).
  * \return true if extra delay might be wanted, e.g. if screen update was requested
  */
@@ -419,6 +474,9 @@ bool SuperTask::processUI(void)
    && !ui.isPushResult()) // can't flip yet, we have a pending result to use
   {
     flipui = false; // this is kinda important!
+
+    bool stopSendingMIDI = touchTask.sendingMIDI(); // see if UI is sending MIDI now
+
     whichUI = targetUI;      // flip to the next UI
     touchADCtask.tuningPedal = false; // assume this
     switch (whichUI)
@@ -465,8 +523,15 @@ bool SuperTask::processUI(void)
       case MAIN_UI_MainMIDIsettings:
         new(_ui.space) MainMIDIsettings; 
         break;
+
+      case MAIN_UI_MainXYcontrol:
+        new(_ui.space) MainXYcontrol; // begin() will start sending MIDI...
+        stopSendingMIDI = false;      // ...don't stop it!
+        break;
     }
     ui.begin(mainLCDtask.getSprite(), faderMonsterSettings.mainColours);
+    if (stopSendingMIDI)
+      sendMIDI(false);
   }
 
   // we're responsible solely for the UI - real-time MIDI etc.
@@ -520,12 +585,12 @@ Serial.printf("%s '%s'\n",
 */                  
                 case BWL_NAV_DN_IDX:
                   if (whichUI < MAIN_UI_MainFlipLimit)
-                    smartKnobTask.setPosition(generalRequest, (whichUI + MAIN_UI_MainFlipLimit - 1) % MAIN_UI_MainFlipLimit);
+                    forceSmartKnobPosition((whichUI + MAIN_UI_MainFlipLimit - 1) % MAIN_UI_MainFlipLimit);
                   break;
 
                 case BWL_NAV_UP_IDX:
                   if (whichUI < MAIN_UI_MainFlipLimit)
-                    smartKnobTask.setPosition(generalRequest, (whichUI + 1) % MAIN_UI_MainFlipLimit);
+                    forceSmartKnobPosition((whichUI + 1) % MAIN_UI_MainFlipLimit);
                   break;
               }
             }
@@ -838,6 +903,10 @@ void SuperTask::loopFn(void)
 
       case 't':
         printTaskStates();
+        break;
+
+      case 'u':
+        printUIstate();
         break;
 
       case '.':

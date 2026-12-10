@@ -360,6 +360,7 @@ class FaderMonsterTask
         const char* name;
         configSTACK_DEPTH_TYPE stackDepth;
         UBaseType_t priority;
+        uint32_t _sendMIDI; //!< task is allowed to send MIDI
     public:
         FaderMonsterTask(const char* _name, 
                          configSTACK_DEPTH_TYPE _stackDepth = 512, 
@@ -377,6 +378,17 @@ class FaderMonsterTask
 
         // Code that actually runs the task
         virtual void run(void) = 0;
+        virtual bool sendMIDI(bool b) 
+        { 
+            // simple flag for now; could do a stack, maybe?
+            if (b) 
+                _sendMIDI |= 1;
+            else 
+                _sendMIDI &= ~1;
+
+            return 0 != _sendMIDI;
+        }
+        bool sendingMIDI(void) { return 0 != _sendMIDI; }
 
         TaskHandle_t handle;
         void* params;
@@ -455,7 +467,7 @@ class MIDItask : public FaderMonsterTask
     static int lastValues[(int) CTL_COUNT];
     int& lastSent(MIDImessage& msg);
     bool sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource);
-    InterTaskRequest::Result sendMIDI(InterTaskRequest& req, MIDImessage& msg)
+    InterTaskRequest::Result sendMIDImessage(InterTaskRequest& req, MIDImessage& msg)
     {
         InterTaskRequest::Result result = InterTaskRequest::Result::done;
         requestPayload payload{msg};
@@ -480,6 +492,7 @@ extern MIDItask midiTask; // needed here for use by subsequent classes
 //                                                
 class SuperTask : public FaderMonsterTask
 { 
+public:    
     //------------------------------------------------------------------------
     // stuff to deal with async requests from another task:
     typedef InterTaskRequest::Result (SuperTask::* RequestExecutor)(void*);
@@ -516,6 +529,9 @@ class SuperTask : public FaderMonsterTask
     bool powerOffRequested{false};
     void powerOff(void);
     void rearmPowerButton(void);
+
+    // SmartKnob
+    void forceSmartKnobPosition(int n);
 
   public:
     SuperTask(const char* _name, 
@@ -571,6 +587,8 @@ class SuperTask : public FaderMonsterTask
         reqQueue.request(entry, 0);
     }
 
+    virtual bool sendMIDI(bool b); 
+
     char headerText[40]{0}; // header for main LCD screen
     char enteredText[40]{0};
 };
@@ -599,6 +617,7 @@ class TouchTask : public FaderMonsterTask
 
     InterTaskRequest::Result doCalibrateTouch(void*);
     InterTaskRequest GT911req, potTouchReq;
+    MIDIreq midiReqX, midiReqY;
     //------------------------------------------------------------------------
 
     void initTouch(void);
@@ -642,9 +661,25 @@ class TouchTask : public FaderMonsterTask
     touchChipDriverAsync& touchChip;
 
     // CTP touch screen stuff
-    GTPoint lastTouch;
+    GTPoint lastTouch, lastRawTouch;
     uint32_t lastTouchTime;
     void waitForReset(TickType_t pollInterval) { while (!touchIsReset) vTaskDelay(pollInterval); }
+
+    /**
+     * Return raw touch position.
+     * Values are X<->Y swapped, in the range 0-959, 
+     * with X bottom to top, Y left to right
+     */
+    GTPoint getLastRawTouch(void) 
+    {
+        GTPoint result;
+
+        taskENTER_CRITICAL();
+        result = lastRawTouch;
+        taskEXIT_CRITICAL();
+        
+        return result;
+    }
 
     bool supplyValid{false};
     bool checkChange{true}; // public: set by ISR
@@ -1310,6 +1345,7 @@ class PotsTask : public FaderMonsterTask
 
 class SmartKnobTask : public FaderMonsterTask
 {
+public:    
     //------------------------------------------------------------------------
     // stuff to deal with async requests from another task:
     //typedef InterTaskRequest::Result (SmartKnobTask::* RequestExecutor)(void*);
@@ -1329,12 +1365,14 @@ class SmartKnobTask : public FaderMonsterTask
     //------------------------------------------------------------------------
     static void knobPacketHandler(const uint8_t* buffer, size_t size);
     void packetHandler(const uint8_t* buffer, size_t size);
+    void sendReport(SmartKnobReport& report, bool force = false);
     bool knobSendConfig(const PB_SmartKnobConfig& cfg);
     void weirdStartup(void);
 
     PacketSerial_<COBS, 0, 512> knobSerial;
     size_t last_size;
     // last reported values
+    const int LAST_POSITION_INVALID{-999'999'999};
     PB_SmartKnobState SKstate;
     float last_sub_position;
     SmartKnobReport report; // persistent report to which we can pass a pointer

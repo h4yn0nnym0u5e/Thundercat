@@ -364,6 +364,13 @@ SET_LED(xPINK);
           processGT911(0); // just grab first touch point for now
           //Serial.printf("[%d]: %d, %d\n", lastTouchTime, lastTouch.x, lastTouch.y);
           superTask.updateMainTouch(GT911req, lastTouch, 0);
+          if (sendingMIDI())
+          {
+            const float SCREEN_MAX{959.0f}; // magic: see touchGT911.cpp
+            midiTask.sendRaw(((float) lastRawTouch.y/SCREEN_MAX)*2.0f - 1.0f, midiReqX, -1, CTL_SCREEN_X);
+            midiTask.sendRaw(((float) lastRawTouch.x/SCREEN_MAX)*2.0f - 1.0f, midiReqY, -1, CTL_SCREEN_Y);
+          }
+
           //xTaskNotifyGive(handleMainLCD); // wake up Main LCD task to deal with touch
         }
 SET_LED(xORANGE);

@@ -165,7 +165,7 @@ bool MIDItask::sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource)
             midiReq.lastValue = newValue;
             //              strip, control, value
             MIDImessage msg{n, ctlSource, value};
-            midiTask.sendMIDI(midiReq.req, msg);
+            midiTask.sendMIDImessage(midiReq.req, msg);
             midiReq.isPending = false;
             result = true;
         }
