@@ -81,13 +81,31 @@ void SmartKnobTask::packetHandler(const uint8_t* buffer, size_t size)
     else
         smooth_sub_position = SKstate.sub_position_unit;
 
-    report = {millis(), SKstate.current_position, smooth_sub_position, true, true, config.min_position, config.max_position};
+    if (configChangePending // while there's been a config change sent...
+                            // ...and not seen...
+     && SKstate.current_position != configStack[configStackPointer].config.position
+     && lastConfigChange < 100 // ...and it's mabye not had time to react
+    )
+    {
+Serial.print('~'); // don't report
+    }
+    else
+    {
+        configChangePending = false;
+        report = {millis(), SKstate.current_position, smooth_sub_position, true, true, config.min_position, config.max_position};
+    }
+static int lastPos = -1;
+if (lastPos != SKstate.current_position)
+{ lastPos = SKstate.current_position;
+Serial.printf("[%u] SK rx %d, pos %d\n", micros(), SKstate.config.led_hue, SKstate.current_position);
+}
   } while (0);
 }
 
 
 void SmartKnobTask::sendReport(SmartKnobReport& report, bool force /* false */)
 {
+    report.ms = micros();
     if (0 == report.min && 0 == report.max) // return-to-centre
     {
         if (fabs(last_sub_position - smooth_sub_position) >= 0.001f || force)
@@ -96,6 +114,7 @@ void SmartKnobTask::sendReport(SmartKnobReport& report, bool force /* false */)
             report.isInteger = false;
             if (lastConfigChange >= suspendFor)
             {
+Serial.printf("[%u] report %.3f\n", micros(), report.sub_position);
                 superTask.sendSmartKnobReport(toSuper, report, 0);
                 report.isNew = false;
                 if (sendingMIDI())
@@ -108,6 +127,7 @@ void SmartKnobTask::sendReport(SmartKnobReport& report, bool force /* false */)
         if (last_position != SKstate.current_position || force)
         {
             last_position = SKstate.current_position;
+Serial.printf("[%u] report %d\n", micros(), report.position);
             superTask.sendSmartKnobReport(toSuper, report, 0);
             report.isNew = false;
         }
@@ -156,6 +176,11 @@ bool SmartKnobTask::knobSendConfig(const PB_SmartKnobConfig& cfg)
     return result;
 }
 
+/**
+ * Set new knob configuration.
+ * This is also used to update its current position, which may get out of sync if
+ * there's an incoming packet "in flight".
+ */
 InterTaskRequest::Result SmartKnobTask::doSetConfig(void* _PB_SmartKnobConfig)
 {
     InterTaskRequest::Result result = InterTaskRequest::Result::done;
@@ -163,10 +188,10 @@ InterTaskRequest::Result SmartKnobTask::doSetConfig(void* _PB_SmartKnobConfig)
 
     if (!knobSendConfig(cfg))
         result = InterTaskRequest::Result::failed;
-// Serial.printf("SK set %d, pos %d - %d\n", cfg.led_hue, cfg.position, (int) result);
+Serial.printf("SK set %d, pos %d - %d\n", cfg.led_hue, cfg.position, (int) result);
 
     report = {millis(), cfg.position, smooth_sub_position, true, true, cfg.min_position, cfg.max_position};        
-    report.isNew = true;
+
     return result;
 }
 
@@ -181,6 +206,7 @@ InterTaskRequest::Result SmartKnobTask::doPushConfig(void* _PB_SmartKnobConfig)
         current.sendingMIDI = sendingMIDI();
 
         configStackPointer++; // index next slot to be used
+Serial.printf("[%u] push: ", micros());
         result = doSetConfig(_PB_SmartKnobConfig);
         if (InterTaskRequest::Result::done != result)
             configStackPointer--; 
@@ -194,7 +220,7 @@ InterTaskRequest::Result SmartKnobTask::doSetPosition(void* pPosition)
 
     SmartKnobConfigStackEntry& current = configStack[configStackPointer];
     current.config.position = *(int32_t*) pPosition; // change stacked config's position to current
-
+Serial.printf("[%u] set: ", micros());
     result = doSetConfig(&current.config);
     
     return result;
@@ -210,6 +236,7 @@ InterTaskRequest::Result SmartKnobTask::doPopConfig(void* nothing)
         SmartKnobConfigStackEntry& current = configStack[configStackPointer];
         PB_SmartKnobConfig restore = current.config;
 
+Serial.printf("[%u] pop: ", micros());
         result = doSetConfig(&restore);
         sendMIDI(current.sendingMIDI);
     }

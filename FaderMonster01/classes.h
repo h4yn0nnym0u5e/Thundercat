@@ -554,7 +554,12 @@ public:
 
         if (flipUI(force)) 
         { 
-            targetUI = ui % MAIN_UI_COUNT; 
+            int newUI = ui % MAIN_UI_COUNT;
+
+            if (whichUI != newUI)
+                targetUI = newUI;
+            else
+                flipui = false;
         } 
     }
     void pushUI(int ui);
