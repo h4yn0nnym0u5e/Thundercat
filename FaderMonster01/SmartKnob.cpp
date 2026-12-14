@@ -87,7 +87,7 @@ void SmartKnobTask::packetHandler(const uint8_t* buffer, size_t size)
      && lastConfigChange < 100 // ...and it's mabye not had time to react
     )
     {
-Serial.print('~'); // don't report
+//Serial.print('~'); // don't report
     }
     else
     {
@@ -97,7 +97,7 @@ Serial.print('~'); // don't report
 static int lastPos = -1;
 if (lastPos != SKstate.current_position)
 { lastPos = SKstate.current_position;
-Serial.printf("[%u] SK rx %d, pos %d\n", micros(), SKstate.config.led_hue, SKstate.current_position);
+// Serial.printf("[%u] SK rx %d, pos %d\n", micros(), SKstate.config.led_hue, SKstate.current_position);
 }
   } while (0);
 }
@@ -114,7 +114,7 @@ void SmartKnobTask::sendReport(SmartKnobReport& report, bool force /* false */)
             report.isInteger = false;
             if (lastConfigChange >= suspendFor)
             {
-Serial.printf("[%u] report %.3f\n", micros(), report.sub_position);
+// Serial.printf("[%u] report %.3f\n", micros(), report.sub_position);
                 superTask.sendSmartKnobReport(toSuper, report, 0);
                 report.isNew = false;
                 if (sendingMIDI())
@@ -127,7 +127,7 @@ Serial.printf("[%u] report %.3f\n", micros(), report.sub_position);
         if (last_position != SKstate.current_position || force)
         {
             last_position = SKstate.current_position;
-Serial.printf("[%u] report %d\n", micros(), report.position);
+// Serial.printf("[%u] report %d\n", micros(), report.position);
             superTask.sendSmartKnobReport(toSuper, report, 0);
             report.isNew = false;
         }
@@ -188,7 +188,7 @@ InterTaskRequest::Result SmartKnobTask::doSetConfig(void* _PB_SmartKnobConfig)
 
     if (!knobSendConfig(cfg))
         result = InterTaskRequest::Result::failed;
-Serial.printf("SK set %d, pos %d - %d\n", cfg.led_hue, cfg.position, (int) result);
+// Serial.printf("SK set %d, pos %d - %d\n", cfg.led_hue, cfg.position, (int) result);
 
     report = {millis(), cfg.position, smooth_sub_position, true, true, cfg.min_position, cfg.max_position};        
 
@@ -206,7 +206,7 @@ InterTaskRequest::Result SmartKnobTask::doPushConfig(void* _PB_SmartKnobConfig)
         current.sendingMIDI = sendingMIDI();
 
         configStackPointer++; // index next slot to be used
-Serial.printf("[%u] push: ", micros());
+// Serial.printf("[%u] push: ", micros());
         result = doSetConfig(_PB_SmartKnobConfig);
         if (InterTaskRequest::Result::done != result)
             configStackPointer--; 
@@ -220,7 +220,7 @@ InterTaskRequest::Result SmartKnobTask::doSetPosition(void* pPosition)
 
     SmartKnobConfigStackEntry& current = configStack[configStackPointer];
     current.config.position = *(int32_t*) pPosition; // change stacked config's position to current
-Serial.printf("[%u] set: ", micros());
+// Serial.printf("[%u] set: ", micros());
     result = doSetConfig(&current.config);
     
     return result;
@@ -236,7 +236,7 @@ InterTaskRequest::Result SmartKnobTask::doPopConfig(void* nothing)
         SmartKnobConfigStackEntry& current = configStack[configStackPointer];
         PB_SmartKnobConfig restore = current.config;
 
-Serial.printf("[%u] pop: ", micros());
+// Serial.printf("[%u] pop: ", micros());
         result = doSetConfig(&restore);
         sendMIDI(current.sendingMIDI);
     }

@@ -118,6 +118,8 @@ class UIclass
     void drawHeader(const char* txt, int r = -1);
     void drawHeaderText(const char* txt, int x = 2, int y = 2);
     void shadeArea(int x, int y, int w, int h, uint16_t colour, uint8_t start, uint8_t end, bool vertical = true);
+    void shadeXY(int x, int y, int w, int h, uint16_t colour0, uint16_t colourX, uint16_t colourY);
+    void arrowH(int xs, int ys, int w, uint16_t colour);
 
     // utilities
     /**
@@ -194,6 +196,9 @@ class UIclass
 
         // colour picker
         float hueAngle{PI/2}, textLevel{0.66f}, bgLevel{0.66f};
+
+        // XYcontrol
+        GTPoint screenPoint, rawPoint;
 
         // MIDI settings
         int strip, control;
@@ -1772,7 +1777,12 @@ class MainMIDIsettings : public UIclass
 // 
 class MainXYcontrol : public UIclass 
 {    
-    GTPoint rawPoint;
+    enum {idle, unDrawCircle, drawCircle} phase{idle};
+    TFT_eSprite* pAnimationSprite;
+    
+    const int CIRCLE_RADIUS{30};
+    void _unDrawCircle(GTPoint& pt);
+    void _drawCircle(GTPoint& pt);
   public:
     virtual State begin(TFT_eSprite& sprite, colours_t c);
     virtual State update(Trigger trigger);

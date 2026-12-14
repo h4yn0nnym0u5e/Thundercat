@@ -266,7 +266,7 @@ SKcount++;
       {
         if (skReport.max != 255) // don't use fine values for flipping UI
         {
-Serial.printf("[%lu] : Position: %d\n", skReport.ms, skReport.position);
+// Serial.printf("[%lu] : Position: %d\n", skReport.ms, skReport.position);
           flipTo(skReport.position % MAIN_UI_MainFlipLimit);
         }
       }
@@ -529,7 +529,7 @@ bool SuperTask::processUI(void)
         stopSendingMIDI = false;      // ...don't stop it!
         break;
     }
-Serial.printf("[%u] Begin UI %d\n", micros(), whichUI);
+// Serial.printf("[%u] Begin UI %d\n", micros(), whichUI);
     ui.begin(mainLCDtask.getSprite(), faderMonsterSettings.mainColours);
     if (stopSendingMIDI)
       sendMIDI(false);
@@ -636,7 +636,7 @@ void SuperTask::pushUI(int ui)
     UIstack[UIstackIndex] = whichUI;
     UIstackIndex++;
     flipTo(ui, true);
-Serial.printf("[%u] UI push %d\n", micros(), targetUI);
+// Serial.printf("[%u] UI push %d\n", micros(), targetUI);
   }
 }
 
@@ -648,7 +648,7 @@ void SuperTask::popUI(void)
   {
     UIstackIndex--;
     flipTo(UIstack[UIstackIndex], true);
-Serial.printf("[%u] UI pop %d\n", micros(), targetUI);
+// Serial.printf("[%u] UI pop %d\n", micros(), targetUI);
   }
 }
 

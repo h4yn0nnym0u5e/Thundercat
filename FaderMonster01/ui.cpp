@@ -123,6 +123,56 @@ void UIclass::shadeArea(int x, int y, int w, int h, uint16_t colour, uint8_t sta
     }
 }
 
+
+WHICHMEM
+void UIclass::shadeXY(int x, int y, int w, int h, uint16_t colour0, uint16_t colourX, uint16_t colourY)
+{
+    int xr = x+w-1;
+    // start by drawing left and right end gradients
+    pSprite->fillRectVGradient(x,0,1,h, colourY, colour0);
+    uint16_t colourMax = colourX + colourY; // this may fail spectacularly!
+    pSprite->fillRectVGradient(xr,0,1,h, colourMax, colourX);
+
+    int yo = 0;
+    while (yo < h)
+    {
+        // get left and right colours of next line
+        uint16_t colourL = pSprite->readPixel(x, y+yo),
+                 colourR = pSprite->readPixel(xr,y+yo);
+
+        // expand height until we find a different colour                 
+        int yh = 1;
+        while (colourL == pSprite->readPixel(x, y+yo+yh)
+            && colourR == pSprite->readPixel(xr,y+yo+yh)
+            && yo+yh < h) 
+            yh++;
+        
+        // fill a band of gradient
+        pSprite->fillRectHGradient(x,y+yo,w,yh, colourL, colourR);
+
+        yo += yh;
+    }
+}
+
+WHICHMEM
+static void _arrowH(TFT_eSprite* pSprite, int xs, int ys, int w, uint16_t colour)
+{
+    int HEAD_LEN{15}, HEAD_H2{5};
+    if (w >= 0)
+    {
+        pSprite->fillRect(xs,ys-1,w-HEAD_LEN+1,3,colour);
+        pSprite->fillTriangle(xs+w-HEAD_LEN,ys+HEAD_H2,xs+w,ys,xs+w-HEAD_LEN,ys-HEAD_H2, colour);
+    }
+    else
+    {
+        pSprite->fillRect(xs+HEAD_LEN-1,ys-1,w-HEAD_LEN+1,3,colour);
+        pSprite->fillTriangle(xs,ys+HEAD_H2,xs+HEAD_LEN,ys,xs+HEAD_LEN,ys-HEAD_H2, colour);
+    }
+}
+
+WHICHMEM
+void UIclass::arrowH(int xs, int ys, int w, uint16_t colour) { _arrowH(pSprite, xs,ys,w,colour); }
+
 /**
  * Return true if trigger is a touch at a new point, or an un-touch,
  * or the previous trigger wasn't a touch (but maybe we need to 
@@ -3937,11 +3987,67 @@ UIclass::State MainMIDIsettings::update(Trigger trigger)
 //     d88P Y88b      888  Y88b.   Y88..88P 888  888 Y88b.  888    Y88..88P 888 
 //    d88P   Y88b     888   "Y8888P "Y88P"  888  888  "Y888 888     "Y88P"  888 
 // 
+void MainXYcontrol::_unDrawCircle(GTPoint& pt)
+{
+    //pSprite->fillCircle(pt.x,pt.y,CIRCLE_RADIUS,TFT_NAVY);
+    pSprite->setViewport(pt.x - CIRCLE_RADIUS-1, pt.y - CIRCLE_RADIUS-1,
+                         CIRCLE_RADIUS*2+2, CIRCLE_RADIUS*2+2,false);
+    pAnimationSprite->pushToSprite(pSprite,0,0);
+    pSprite->resetViewport();
+}
+
+void MainXYcontrol::_drawCircle(GTPoint& pt)
+{
+    pSprite->fillCircle(pt.x,pt.y,CIRCLE_RADIUS,TFT_CYAN);
+    pSprite->fillCircle(pt.x,pt.y,CIRCLE_RADIUS-3,TFT_NAVY);
+}
+
 UIclass::State MainXYcontrol::begin(TFT_eSprite& sprite, colours_t c)
 {
     UIclass::begin(sprite, c);
+    pAnimationSprite = &mainLCDtask.getAnimationSprite();
+    pAnimationSprite->setTextPadding(0);
 
-    pSprite->fillScreen(TFT_NAVY);
+    // Create screen backbground
+    //pSprite->fillScreen(TFT_NAVY);
+    shadeXY(0,0,pSprite->width(),pSprite->height(), TFT_BLACK, TFT_GREEN, TFT_BLUE); // background
+
+    // From example:
+    // Two rotation pivot points must be set, one for the Sprite and one for the TFT
+    // using setPivot(). These pivot points do not need to be within the visible screen
+    // or Sprite boundary.
+
+    // When the Sprite is rotated and pushed to the TFT with pushRotated(angle) it will be
+    // drawn so that the two pivot points coincide. This makes rotation about a point on the
+    // screen very simple. The rotation is clockwise with increasing angle. The angle is in
+    // degrees, an angle of 0 means no Sprite rotation.
+    pAnimationSprite->setPivot(0,0); // write to top left...
+    pSprite->setPivot(0,pSprite->height()-1); // ...from bottom left
+    pSprite->pushRotated(pAnimationSprite, 90); // rotated copy of sprite
+
+    // Y-axis name, up left-hand side of display
+    FontSetter::loadFont(*pAnimationSprite, FontSetter::TEXT_ENTRY);
+    pAnimationSprite->setTextColor(colours.txt, colours.txt, false);
+    pAnimationSprite->drawString(faderMonsterSettings.miscControls.touchY.name, 30,2); // add text
+    const int ARROW_XOFF{5};
+    int cx = pAnimationSprite->getCursorX() + ARROW_XOFF;
+    _arrowH(pAnimationSprite, cx,11,210-cx,colours.txt);
+    FontSetter::unloadFont(*pAnimationSprite);
+    pAnimationSprite->pushRotated(pSprite,270); // put strip back, with text added
+
+    // X-axis name, across bottom of display
+    FontSetter::loadFont(*pSprite, FontSetter::TEXT_ENTRY);
+    pSprite->setTextColor(colours.txt, colours.txt, false);
+    pSprite->setTextDatum(BL_DATUM);
+    pSprite->drawString(faderMonsterSettings.miscControls.touchX.name, 30,pSprite->height() - 2); // add text
+    cx = pSprite->getCursorX() + ARROW_XOFF;
+    arrowH(cx,240-15,290-cx,colours.txt);
+    FontSetter::unloadFont(*pSprite);
+
+    pSprite->pushToSprite(pAnimationSprite,0,0);    
+
+    // Show initial touch position
+    _drawCircle(uiShared.screenPoint);
 
     setSmartKnobBend("Pitch bend");
     touchTask.sendMIDI(true);
@@ -3958,20 +4064,41 @@ UIclass::State MainXYcontrol::update(Trigger trigger)
     {
         default: result = reject(trigger); break;
 
+        case Trigger::eTriggerType::nextPhase:
+            switch (phase)
+            {
+                default: break;
+                case unDrawCircle:
+                    _drawCircle(uiShared.screenPoint);
+                    phase = drawCircle;
+                    result = State::push;
+                    break;
+            }
+            break;
+
+
         case Trigger::eTriggerType::touchPoint:
         {
             GTPoint& rawPoint = trigger.trigger.touchPoint; 
+            GTPoint  newPoint = rawPoint;
             // I can't accept scaled. We need raw data, I'm afraid...
             rawPoint = touchTask.getLastRawTouch();
 
             if (isNewTouch(trigger))
             {
+                uiShared.rawPoint = rawPoint;
+
+                _unDrawCircle(uiShared.screenPoint);
+                _drawCircle(newPoint);
+                phase = drawCircle;
+                uiShared.screenPoint = newPoint;
+
                 currentTrigger = trigger;
                 // raw data has x running from bottom to top,
                 // and y from left to right, range 0-959
-Serial.printf("x:%d y:%d\n", rawPoint.y, rawPoint.x); // X and Y are swapped!
+// Serial.printf("x:%d y:%d\n", rawPoint.y, rawPoint.x); // X and Y are swapped!
             }
-            result = State::done;
+            result = State::push;
         }
             break;
     }

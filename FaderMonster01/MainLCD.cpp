@@ -343,11 +343,11 @@ bool MainLCDtask::recordLastSetting(const char* fileName, int tries /* 3 */)
 
   while (0 != tries && !result)
   {
-Serial.print("Remove tmp ..."); Serial.flush();
+//Serial.print("Remove tmp ..."); Serial.flush();
 taskENTER_CRITICAL();
     FRAMfs.remove(settingsTmp); // just in case
 taskEXIT_CRITICAL();
-Serial.print("create tmp ..."); Serial.flush();
+//Serial.print("create tmp ..."); Serial.flush();
 taskENTER_CRITICAL();
     File f = FRAMfs.open(settingsTmp, FILE_WRITE_BEGIN);
 taskEXIT_CRITICAL();
@@ -357,16 +357,16 @@ taskEXIT_CRITICAL();
         fileName = "<pedal settings>";
       else
         Settings::safe_strncpy(faderMonsterLast.scene, fileName, sizeof faderMonsterLast.scene);
-Serial.printf("last used is %s ...", fileName); Serial.flush();
+//Serial.printf("last used is %s ...", fileName); Serial.flush();
 
       // write to the file
       Settings::save(f, faderMonsterLast);
-Serial.print("saved to tmp ..."); Serial.flush();
+//Serial.print("saved to tmp ..."); Serial.flush();
 
 taskENTER_CRITICAL();
       f.close();
 taskEXIT_CRITICAL();
-Serial.print("closed tmp ..."); Serial.flush();
+//Serial.print("closed tmp ..."); Serial.flush();
 taskENTER_CRITICAL();
       result = FRAMfs.remove(settingsRecord) && FRAMfs.rename(settingsTmp, settingsRecord);
 taskEXIT_CRITICAL();
@@ -776,6 +776,7 @@ taskEXIT_CRITICAL();
   // basic settings
   sprite.setSpriteSwapBytes(true);
   animationSprite.setSpriteSwapBytes(true);
+  
   // ---------------------------------------------------------------------
   // Start the filesystem
   if (initFS())
