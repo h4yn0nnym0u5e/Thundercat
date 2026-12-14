@@ -155,6 +155,15 @@ class RequestQueue
     InterTaskRequest::Result request(queueEntry& req, TickType_t timeout = 0) 
     { 
         InterTaskRequest::Result result = InterTaskRequest::Result::failed;
+        elapsedMillis em = 0;
+        while (em < timeout)
+        {
+            if (req.req->isInactive() 
+             && uxQueueSpacesAvailable(queue) > 0)
+                break;
+            vTaskDelay(1);
+        }
+
         if (req.req->isInactive())
         {
             //char* callerName = pcTaskGetName(nullptr);

@@ -272,13 +272,22 @@ void TouchTask::pollTouch(void)
 {
   for (int i=0;i<COUNT_OF(keyStatuses);i++)
   {
+    uint8_t flag = 1<<i;
     if (keyStatuses[i].isChangedStatus())
     {
-      //int status = (int) keyStatuses[i].getExtendedStatus();
-      //Serial.printf("Touch %d: status %d\n", i+1, status);
-      StripTask::getStripTask(i).touchChanged(keyStatuses[i]);
-      superTask.touchChanged(keyStatuses[i]);
+      pendingStripTouch |= flag;
+      pendingSuperTouch |= flag;
+// if (1==i) Serial.printf("[%lu] pot status %d\n", micros(), keyStatuses[i].peekExtendedStatus());
+      keyStatuses[i].getExtendedStatus(); // only report changes once
     }
+
+    if (pendingStripTouch & flag)
+      if (StripTask::getStripTask(i).touchChanged(keyStatuses[i]))
+        pendingStripTouch &= ~flag;
+
+    if (pendingSuperTouch & flag)
+      if (superTask.touchChanged(keyStatuses[i]))
+        pendingSuperTouch &= ~flag;
   }
 }
 

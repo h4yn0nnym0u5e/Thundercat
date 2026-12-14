@@ -576,12 +576,12 @@ public:
     // stuff to allow another task to make async requests:
     InterTaskRequest& updateMainTouch(InterTaskRequest& req, GTPoint& touchPoint, TickType_t timeout = 0);
     InterTaskRequest& sendSmartKnobReport(InterTaskRequest& req, SmartKnobReport& SKreport, TickType_t timeout = 0);
-    void touchChanged(TouchStatus& touch)
+    bool touchChanged(TouchStatus& touch)
     {
         requestPayload payload{&SuperTask::doTouchChange, &touch};
         RequestQueue<SuperTask, requestPayload>::queueEntry entry{&touchReq, payload};
 
-        reqQueue.request(entry, 0);
+        return reqQueue.request(entry, 0) <= InterTaskRequest::done;
     }
 
     void buttonChanged(ButtonWithLED& button)
@@ -610,6 +610,7 @@ public:
 typedef AT42QT2120<AT42QT2120_Wire_Async> touchChipDriverAsync;
 class TouchTask : public FaderMonsterTask
 {
+public:    
     //------------------------------------------------------------------------
     // stuff to deal with async requests from another task:
     typedef InterTaskRequest::Result (TouchTask::* RequestExecutor)(void*);
@@ -623,6 +624,8 @@ class TouchTask : public FaderMonsterTask
     InterTaskRequest::Result doCalibrateTouch(void*);
     InterTaskRequest GT911req, potTouchReq;
     MIDIreq midiReqX, midiReqY;
+
+    uint8_t pendingStripTouch{0}, pendingSuperTouch{0};
     //------------------------------------------------------------------------
 
     void initTouch(void);
@@ -749,6 +752,7 @@ class BacklightControl
 
 class TouchADCtask : public FaderMonsterTask
 {
+public:    
     //------------------------------------------------------------------------
     // stuff to deal with async requests from another task:
     typedef InterTaskRequest::Result (TouchADCtask::* RequestExecutor)(void*);
@@ -762,6 +766,8 @@ class TouchADCtask : public FaderMonsterTask
     InterTaskRequest::Result doCalibrateTouch(void*);
     InterTaskRequest::Result doPedalSettings(void*);
     InterTaskRequest saveSettingsReq;
+
+    uint8_t pendingStripTouch{0}, pendingSuperTouch{0};
     //------------------------------------------------------------------------
 
     void initTouch(void);
@@ -1119,7 +1125,7 @@ class StripTask : public FaderMonsterTask
     UIclass& ui;
 
     bool flipui{false};
-    int whichUI, targetUI;
+    int whichUI, targetUI; // task chooses initial value
     elapsedMillis flipTimer;
 
   public:
@@ -1175,12 +1181,13 @@ class StripTask : public FaderMonsterTask
         reqQueue.request(entry, 0);
     }
 
-    void touchChanged(TouchStatus& touch)
+    bool touchChanged(TouchStatus& touch)
     {
         requestPayload payload{&StripTask::doTouchChange, &touch};
         RequestQueue<StripTask, requestPayload>::queueEntry entry{&touchReq, payload};
 
-        reqQueue.request(entry, 0);
+        InterTaskRequest::Result itrr = reqQueue.request(entry, 3);
+        return itrr <= InterTaskRequest::done;
     }
 
     void faderChanged(void)
@@ -1224,10 +1231,15 @@ class StripTask : public FaderMonsterTask
         ui = ui % SCRIBBLE_UI_COUNT;
 
         // flip if needed
-        if (ui != whichUI && flipUI(force)) 
+        if (ui != whichUI) // asking to change
         { 
-            targetUI = ui; 
+            if (flipUI(force)) targetUI = ui;
         } 
+        else // asking to stay the same, so...
+        {
+            flipui = false; // ...cancel any pending flippage!
+            targetUI = -1;  // any subsequent flip is a new target
+        }
     }
 
     int num; // which strip this is (0-7)
@@ -1350,7 +1362,7 @@ class PotsTask : public FaderMonsterTask
 
 class SmartKnobTask : public FaderMonsterTask
 {
-public:    
+//public:    
     //------------------------------------------------------------------------
     // stuff to deal with async requests from another task:
     //typedef InterTaskRequest::Result (SmartKnobTask::* RequestExecutor)(void*);

@@ -119,7 +119,8 @@ if (theKey.isChangedStatus())
 InterTaskRequest::Result StripTask::doTouchChange(void* pTouchStatus)
 {
     TouchStatus& theTouch = *(TouchStatus*) pTouchStatus;
-    int touched = whichUI;
+    int touched = targetUI; //whichUI;
+    if (touched < 0) touched = whichUI;
 
     // Distinguish fader and pot touches
     if (pTouchStatus == &potTouch)
@@ -174,11 +175,16 @@ InterTaskRequest::Result StripTask::doTouchChange(void* pTouchStatus)
     {
       default: break;
       case SCRIBBLE_UI_ScribbleThreePart:
-        flipTimer = 0;
+        if (SCRIBBLE_UI_ScribbleThreePart != targetUI) flipTimer = 0;
       case SCRIBBLE_UI_ScribbleTwoPart:
       case SCRIBBLE_UI_ScribbleFaderBar:
       case SCRIBBLE_UI_ScribblePotPie:
+      {
+//        int oldTarget = targetUI;
         flipTo(touched);
+// if (1==num && flipui && oldTarget != targetUI)
+//  Serial.printf("[%lu] flip to %d ... \n",micros(), touched);
+      }
         break;
     }
 
@@ -264,7 +270,7 @@ void StripTask::run(void)
   {
     default:
       new(_ui.space) ScribbleThreePart; // placement new
-      whichUI = SCRIBBLE_UI_ScribbleThreePart;
+      whichUI = targetUI = SCRIBBLE_UI_ScribbleThreePart;
       break;
 /*
     case 1:
@@ -293,35 +299,36 @@ void StripTask::run(void)
   // is dealt with separately by a high-priority task
   while (1)
   {
-      bool wait = true;
+    bool wait = true;
 
-      // see if we need to change the UI appearance
-      if (flipui)
+    // see if we need to change the UI appearance
+    if (flipui)
+    {
+      bool flipStillNeeded = false; // usually...
+      switch (targetUI)
       {
-        bool flipStillNeeded = false; // usually...
-        switch (targetUI)
-        {
-          default:
-          case SCRIBBLE_UI_ScribbleTestRects: new(_ui.space) ScribbleTestRects; break;
-          case SCRIBBLE_UI_ScribbleFaderBar:  new(_ui.space) ScribbleFaderBar;  break;
-          case SCRIBBLE_UI_ScribblePotPie:    new(_ui.space) ScribblePotPie;    break;
-          case SCRIBBLE_UI_ScribblePotArc:    new(_ui.space) ScribblePotArc;    break;
-          case SCRIBBLE_UI_ScribbleTwoPart:   new(_ui.space) ScribbleTwoPart;   break;
+        default:
+        case SCRIBBLE_UI_ScribbleTestRects: new(_ui.space) ScribbleTestRects; break;
+        case SCRIBBLE_UI_ScribbleFaderBar:  new(_ui.space) ScribbleFaderBar;  break;
+        case SCRIBBLE_UI_ScribblePotPie:    new(_ui.space) ScribblePotPie;    break;
+        case SCRIBBLE_UI_ScribblePotArc:    new(_ui.space) ScribblePotArc;    break;
+        case SCRIBBLE_UI_ScribbleTwoPart:   new(_ui.space) ScribbleTwoPart;   break;
 
-          case SCRIBBLE_UI_ScribbleThreePart:
-            if (flipTimer >= LAZY_FLIP_TIME_MS)
-              new(_ui.space) ScribbleThreePart;
-            else
-              flipStillNeeded = true;
-            break;
-        }
+        case SCRIBBLE_UI_ScribbleThreePart:
+          if (flipTimer >= LAZY_FLIP_TIME_MS)
+            new(_ui.space) ScribbleThreePart;
+          else
+            flipStillNeeded = true;
+          break;
+      }
 
-        flipui = flipStillNeeded;
-        if (!flipStillNeeded)
-        {
-          whichUI = targetUI;
-          ui.begin(scribble, cfg.scribble, num);
-        }
+      flipui = flipStillNeeded;
+      if (!flipStillNeeded)
+      {
+        whichUI = targetUI;
+        ui.begin(scribble, cfg.scribble, num);
+// if (1==num) Serial.printf("[%lu] done\n", micros());
+      }
     }
 
     [[maybe_unused]] uint32_t pollInterval = ui.poll(); // allow UI to do internally-timed stuff
@@ -388,7 +395,7 @@ void StripTask::CreateTasks(void)
         // create an instance of the StripTask class
         tasks[i] = new StripTask{"<strip>", 512, nullptr, 2,   // base task stuff
                     i, // strip number
-                    5, // request queue length - just a guess
+                    8, // request queue length - just a guess
                     rings,               // task-specific stuff
                     potsTask.getPot(i), potsTask.getFader(i), 
                     TouchTask::keyStatuses[i], TouchADCtask::keyStatuses[i],

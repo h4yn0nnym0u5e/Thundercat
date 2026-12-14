@@ -111,12 +111,23 @@ SmartKnobReport lastSKreport;
 int SKcount;
 void printUIstate(void)
 {
+  /*
   Serial.printf("Touch: %s; SmartKnob: %s, %d (%d @ %d), stack %d; Super: UI %d, target %d, flip %s\n",
                 touchTask.sendingMIDI()?"MIDI":"normal",
                 smartKnobTask.sendingMIDI()?"MIDI":(superTask.ui.ownsSmartKnob?"UI":"normal"), 
                   smartKnobTask.last_position, lastSKreport.position, SKcount, smartKnobTask.configStackPointer, 
                 superTask.whichUI, superTask.targetUI, superTask.flipui?"set":"clear"
     );
+    */
+  Serial.printf("Pot touch strip %02X, super %02X; fader touch strip %02X, super %02X\n",
+                  touchTask.pendingStripTouch, touchTask.pendingSuperTouch,
+                touchADCtask.pendingStripTouch, touchADCtask.pendingSuperTouch);
+  for (int i=0;i<NUM_POTS;i++)
+    Serial.printf("%2d ", touchTask.keyStatuses[i].peekExtendedStatus());
+  Serial.println();    
+  for (int i=0;i<NUM_FADERS;i++)
+    Serial.printf("%2d ", touchADCtask.keyStatuses[i].peekExtendedStatus());
+  Serial.println();    
 }
 //================================================================
 

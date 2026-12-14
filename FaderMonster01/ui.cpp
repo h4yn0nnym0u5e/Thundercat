@@ -4049,7 +4049,7 @@ UIclass::State MainXYcontrol::begin(TFT_eSprite& sprite, colours_t c)
     // Show initial touch position
     _drawCircle(uiShared.screenPoint);
 
-    setSmartKnobBend("Pitch bend");
+    setSmartKnobBend(faderMonsterSettings.miscControls.smartknob.name);
     touchTask.sendMIDI(true);
     smartKnobTask.sendMIDI(true);
 
