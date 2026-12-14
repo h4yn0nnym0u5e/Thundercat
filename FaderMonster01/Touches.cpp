@@ -31,6 +31,7 @@ TouchStatus TouchTask::keyStatuses[NUM_POTS];
 // see touchGT911.cpp
 
 //===========================================================
+WHICHMEM
 void printTouches(void)
 {
     static int last[NUM_POTS]{0};
@@ -71,11 +72,13 @@ void printTouches(void)
 //                                                       Y8b                                           
 //
 //-----------------------------------------------------------
+WHICHMEM
 void AT42QT2120_Wire::begin(uint32_t frequency)
 {
   theWire.begin();
 }
 
+WHICHMEM
 bool AT42QT2120_Wire::write(uint8_t* buf, int n)
 {
   theWire.beginTransmission(addr);
@@ -83,6 +86,7 @@ bool AT42QT2120_Wire::write(uint8_t* buf, int n)
   return 0 == theWire.endTransmission();
 }
 
+WHICHMEM
 bool AT42QT2120_Wire::read(uint8_t* buf, int n)
 {
   theWire.requestFrom(addr,n,1);
@@ -91,6 +95,7 @@ bool AT42QT2120_Wire::read(uint8_t* buf, int n)
   return 0 == theWire.endTransmission();
 }
 //-----------------------------------------------------------
+WHICHMEM
 void AT42QT2120_Wire_Async::begin(uint32_t frequency)
 {
   Serial.printf("[%u] AT42QT2120_Wire_Async::begin; address = 0x%02X\n", micros(), addr);
@@ -102,6 +107,7 @@ void AT42QT2120_Wire_Async::begin(uint32_t frequency)
   delayMicroseconds(100);
 }
 
+WHICHMEM
 bool AT42QT2120_Wire_Async::write(uint8_t* buf, int n)
 {
   theWire.write_async(addr, buf, n, true);
@@ -115,6 +121,7 @@ bool AT42QT2120_Wire_Async::write(uint8_t* buf, int n)
   return !theWire.has_error();
 }
 
+WHICHMEM
 bool AT42QT2120_Wire_Async::read(uint8_t* buf, int n)
 {
   theWire.read_async(addr,buf,n,true);
@@ -124,6 +131,7 @@ bool AT42QT2120_Wire_Async::read(uint8_t* buf, int n)
 
 // wait until I²C transaction completes or times out
 // use setAsynWait() to change behaviour, e.g. use with RTOS
+WHICHMEM
 bool AT42QT2120_Wire_Async::finish(uint32_t timeout_millis)
 {
   // wait for notification from async I2C library
@@ -247,6 +255,7 @@ void TouchTask::updateKeyStatuses(touchChipDriverAsync& touch)
 }
 
 
+WHICHMEM
 InterTaskRequest::Result TouchTask::doCalibrateTouch(void* context)
 {
   Serial.println("Calibrate touch");
@@ -256,6 +265,7 @@ InterTaskRequest::Result TouchTask::doCalibrateTouch(void* context)
   return InterTaskRequest::Result::done;
 }
 
+WHICHMEM
 void TouchTask::updateTouch() 
 {
   if (checkChange)
@@ -268,6 +278,7 @@ void TouchTask::updateTouch()
 }
 
 
+WHICHMEM
 void TouchTask::pollTouch(void)
 {
   for (int i=0;i<COUNT_OF(keyStatuses);i++)
@@ -292,6 +303,7 @@ void TouchTask::pollTouch(void)
 }
 
 
+WHICHMEM
 void TouchTask::initTouch(void)
 {
   // access touch chip via I²C

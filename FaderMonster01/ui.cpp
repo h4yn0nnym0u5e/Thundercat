@@ -556,6 +556,7 @@ void UIclass::setSmartKnobValue(int value)
 //==========================================================================
 InterTaskRequest UIclass::autoFail{InterTaskRequest::Result::failed};
 //==========================================================================
+WHICHMEM
 bool UIbulgyTop::draw(TFT_eSprite* pSprite)
 {
     // do the geometry:
@@ -570,6 +571,8 @@ bool UIbulgyTop::draw(TFT_eSprite* pSprite)
     return true;
 }
 
+
+WHICHMEM
 bool UIpieSlice::draw(TFT_eSprite* pSprite)
 {
     bool result = false;
@@ -607,6 +610,7 @@ bool UIpieSlice::draw(TFT_eSprite* pSprite)
 }
 
 
+WHICHMEM
 bool UIvBar::draw(TFT_eSprite* pSprite)
 {
     bool result = false;
@@ -646,6 +650,7 @@ bool UIvBar::draw(TFT_eSprite* pSprite)
 }
 
 
+WHICHMEM
 bool UIbutRect::draw(TFT_eSprite* pSprite)
 {
     bool result = false;
@@ -672,6 +677,7 @@ bool UIbutRect::draw(TFT_eSprite* pSprite)
 }
 
 
+WHICHMEM
 bool UItext::draw(TFT_eSprite* pSprite)
 {
     setFont(pSprite);
@@ -979,6 +985,7 @@ bool UIgraphicButton::isIn(GTPoint& p, int threshold)
 //         X88 888 888 Y88b 888 Y8b.     888     
 //     88888P' 888 888  "Y88888  "Y8888  888     
 // 
+WHICHMEM
 bool UIslider::draw(TFT_eSprite* pSprite)
 {
     bool result = false;
@@ -1046,6 +1053,7 @@ bool UIslider::isIn(GTPoint& pt)
 //         X88 Y88b.    888    Y88..88P 888 888 Y8b.     888     
 //     88888P'  "Y8888P 888     "Y88P"  888 888  "Y8888  888     
 //
+WHICHMEM
 void UIscroller::begin(TFT_eSprite& _anSpr, int& initPos)
 {
     anSpr = &_anSpr;
@@ -1078,6 +1086,7 @@ void UIscroller::begin(TFT_eSprite& _anSpr, int& initPos)
 /**
  * Draw animation sprite into the rendering sprite
  */
+WHICHMEM
 bool UIscroller::draw(TFT_eSprite* pSprite)
 {
     // animation sprite has extra lines top and bottom
@@ -1108,6 +1117,7 @@ bool UIscroller::draw(TFT_eSprite* pSprite)
  * Set a new scroll position
  * \return true if a re-draw is needed
  */
+WHICHMEM
 ScrollerResult UIscroller::setScrollpos(int px, //!< new position in pixels
                                         bool force /* false */) //!< update every element
 {
@@ -1150,6 +1160,7 @@ ScrollerResult UIscroller::setScrollpos(int px, //!< new position in pixels
 /**
  * Draw a string into the animation sprite
  */
+WHICHMEM
 bool UIscroller::drawElement(int e)
 {
     bool result = false;
@@ -1167,6 +1178,7 @@ bool UIscroller::drawElement(int e)
     return result;
 }
 
+WHICHMEM
 void UIscroller::shadeEnds(UIclass& uiClass, uint16_t colour, uint8_t start, uint8_t end, int eh)
 {
     if (-1 == eh) eh = lh;
@@ -1332,6 +1344,7 @@ UIclass::State ScribblePotArc::update(Trigger trigger)
 //    888                                              
 //    888                                              
 //
+WHICHMEM
 UIclass::State ScribblePotPie::begin(TFT_eSprite& sprite, colours_t c, int _which)
 {
     UIclass::begin(sprite, c, _which);
@@ -1370,6 +1383,7 @@ UIclass::State ScribblePotPie::begin(TFT_eSprite& sprite, colours_t c, int _whic
 }
 
 
+WHICHMEM
 UIclass::State ScribblePotPie::update(Trigger trigger)
 {
     UIclass::State result = UIclass::State::done;
@@ -1413,6 +1427,7 @@ UIclass::State ScribblePotPie::update(Trigger trigger)
 //    888   888  888 Y88b 888 Y8b.     888     888   d88P 888  888 888     
 //    888   "Y888888  "Y88888  "Y8888  888     8888888P"  "Y888888 888     
 //
+WHICHMEM
 UIclass::State ScribbleFaderBar::begin(TFT_eSprite& sprite, colours_t c, int _which)
 {
     UIclass::begin(sprite, c, _which);
@@ -1451,6 +1466,7 @@ UIclass::State ScribbleFaderBar::begin(TFT_eSprite& sprite, colours_t c, int _wh
 }
 
 
+WHICHMEM
 UIclass::State ScribbleFaderBar::update(Trigger trigger)
 {
     UIclass::State result = UIclass::State::done;
@@ -1494,6 +1510,7 @@ UIclass::State ScribbleFaderBar::update(Trigger trigger)
 //    Y88b.  Y88b 888 d88P Y88..88P 888       888  888 888     Y88b.  
 //     "Y888  "Y8888888P"   "Y88P"  888       "Y888888 888      "Y888 
 // 
+WHICHMEM
 UIclass::State ScribbleTwoPart::begin(TFT_eSprite& sprite, colours_t c, int _which)
 {
     UIclass::begin(sprite, c, _which);
@@ -1542,6 +1559,7 @@ UIclass::State ScribbleTwoPart::begin(TFT_eSprite& sprite, colours_t c, int _whi
 }
 
 
+WHICHMEM
 UIclass::State ScribbleTwoPart::update(Trigger trigger)
 {
     UIclass::State result = UIclass::State::done;
@@ -1606,6 +1624,7 @@ UIclass::State ScribbleTwoPart::update(Trigger trigger)
 //    Y88b.  888  888 888    Y8b.     Y8b.     888       888  888 888     Y88b.  
 //     "Y888 888  888 888     "Y8888   "Y8888  888       "Y888888 888      "Y888 
 // 
+WHICHMEM
 UIclass::State ScribbleThreePart::begin(TFT_eSprite& sprite, colours_t c, int _which)
 {
     UIclass::begin(sprite, c, _which);
@@ -1649,6 +1668,7 @@ UIclass::State ScribbleThreePart::begin(TFT_eSprite& sprite, colours_t c, int _w
 }
 
 
+WHICHMEM
 UIclass::State ScribbleThreePart::update(Trigger trigger)
 {
     UIclass::State result = UIclass::State::done;
@@ -3595,6 +3615,7 @@ UIclass::State MainSceneLoad::begin(TFT_eSprite& sprite, colours_t c)
     return (state = result); // save and return state
 }
 
+WHICHMEM
 UIclass::State MainSceneLoad::update(Trigger trigger)
 {
     State result = State::done;
@@ -3987,6 +4008,7 @@ UIclass::State MainMIDIsettings::update(Trigger trigger)
 //     d88P Y88b      888  Y88b.   Y88..88P 888  888 Y88b.  888    Y88..88P 888 
 //    d88P   Y88b     888   "Y8888P "Y88P"  888  888  "Y888 888     "Y88P"  888 
 // 
+WHICHMEM
 void MainXYcontrol::_unDrawCircle(GTPoint& pt)
 {
     //pSprite->fillCircle(pt.x,pt.y,CIRCLE_RADIUS,TFT_NAVY);
@@ -3996,12 +4018,16 @@ void MainXYcontrol::_unDrawCircle(GTPoint& pt)
     pSprite->resetViewport();
 }
 
+
+WHICHMEM
 void MainXYcontrol::_drawCircle(GTPoint& pt)
 {
     pSprite->fillCircle(pt.x,pt.y,CIRCLE_RADIUS,TFT_CYAN);
     pSprite->fillCircle(pt.x,pt.y,CIRCLE_RADIUS-3,TFT_NAVY);
 }
 
+
+WHICHMEM
 UIclass::State MainXYcontrol::begin(TFT_eSprite& sprite, colours_t c)
 {
     UIclass::begin(sprite, c);
@@ -4056,6 +4082,8 @@ UIclass::State MainXYcontrol::begin(TFT_eSprite& sprite, colours_t c)
     return (state = UIclass::State::push);
 }
 
+
+WHICHMEM
 UIclass::State MainXYcontrol::update(Trigger trigger)
 {
     State result = State::done;

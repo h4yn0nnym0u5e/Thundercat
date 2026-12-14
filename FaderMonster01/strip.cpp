@@ -1,4 +1,5 @@
 #include "header.h"
+#define WHICHMEM FLASHMEM
 
 int StripTask::globalBright{18};
 
@@ -116,6 +117,7 @@ if (theKey.isChangedStatus())
  * We expect neither, one or both of the touches to be active, so
  * we need to cater for four UI settings.
  */
+WHICHMEM
 InterTaskRequest::Result StripTask::doTouchChange(void* pTouchStatus)
 {
     TouchStatus& theTouch = *(TouchStatus*) pTouchStatus;
@@ -195,6 +197,8 @@ InterTaskRequest::Result StripTask::doTouchChange(void* pTouchStatus)
     return InterTaskRequest::Result::done;
 }    
 
+
+WHICHMEM
 InterTaskRequest::Result StripTask::doTFTcolourChange(void* pNothing)
 {
   ui.begin(scribble, cfg.scribble, num); // update display
@@ -204,6 +208,8 @@ InterTaskRequest::Result StripTask::doTFTcolourChange(void* pNothing)
   return InterTaskRequest::Result::done;
 }    
 
+
+WHICHMEM
 InterTaskRequest::Result StripTask::doSettingsChange(void* pNothing)
 {
   ui.begin(scribble, cfg.scribble, num); // update display
@@ -382,6 +388,7 @@ void StripTask::run(void)
 // We want multiple copies of this, so actually 
 // generate them in setup(), by calling this (just once!):
 StripTask* StripTask::tasks[NUM_POTS];
+WHICHMEM
 void StripTask::CreateTasks(void)
 {
     char buffer[5+10+1]; // max configMAX_TASK_NAME_LEN, really

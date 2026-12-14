@@ -15,6 +15,7 @@ const uint32_t buffer_size = 64;
 DMAMEM static volatile uint16_t __attribute__((aligned(32))) dma_adc_buff1[buffer_size];
 AnalogBufferDMA abdma1(dma_adc_buff1, buffer_size);
 
+WHICHMEM
 static int _readADCsum(AnalogBufferDMA& abdma)
 {
     int result = INT32_MIN;
@@ -42,6 +43,7 @@ static int _readADCsum(AnalogBufferDMA& abdma)
     return result;
 }   
 
+WHICHMEM
 static int readADCsum(void)
 {
     return _readADCsum(abdma1);
@@ -133,6 +135,7 @@ void TouchADCtask::updateKeyStatuses(touchChipDriverWire& touch)
 }
 
 
+WHICHMEM
 InterTaskRequest::Result TouchADCtask::doCalibrateTouch(void* context)
 {
   Serial.println("Calibrate touch");
@@ -142,6 +145,7 @@ InterTaskRequest::Result TouchADCtask::doCalibrateTouch(void* context)
   return InterTaskRequest::Result::done;
 }
 
+WHICHMEM
 void TouchADCtask::updateTouch() 
 {
   if (checkChange)
@@ -154,6 +158,7 @@ void TouchADCtask::updateTouch()
 }
 
 
+WHICHMEM
 void TouchADCtask::pollTouch(void)
 {
   for (int i=0;i<COUNT_OF(keyStatuses);i++)
@@ -178,6 +183,7 @@ void TouchADCtask::pollTouch(void)
 }
 
 
+WHICHMEM
 void TouchADCtask::initTouch(void)
 {
   // access touch chip via I²C
@@ -216,6 +222,7 @@ void TouchADCtask::initTouch(void)
  * Get pedal reading, in range ±1.0f but NOT scaled
  * Updates raw, lastValue and lastResponsiveValue
  */
+WHICHMEM
 float ExpressionPedal::setValue(void)
 {
     // get a new value, and scale it
@@ -240,6 +247,7 @@ float ExpressionPedal::setValue(void)
 /**
  * Get a stable pedal value, e.g. after gain has changed
  */
+WHICHMEM
 float ExpressionPedal::getStableValue(int n, int d)
 {
     elapsedMillis em=0;
@@ -281,6 +289,7 @@ Serial.printf("[%u] Value is %.3f at gain of %d; %d tries left\n", micros(), new
  * The numbers are 1 and 2 - using musician-speak here!
  * \return true if pedal is correct type and switch is pressed
  */
+WHICHMEM
 bool ExpressionPedal::isPressed(int footSwitch)
 {
     bool result = false;
@@ -308,6 +317,7 @@ bool ExpressionPedal::isPressed(int footSwitch)
 /**
  * Seek a gain which gets the pedal value within a range
  */
+WHICHMEM
 int ExpressionPedal::gainSeek(float lower, float upper)
 {
     float newVal;
@@ -359,6 +369,7 @@ S13 	Record 	    1307 	    Rec
  * Auto-detect pedal type.
  * This should be called, after a suitable delay, when a pedal has been plugged in.
  */
+WHICHMEM
 ExpressionPedal::eType ExpressionPedal::autoDetect(void)
 {
     eType result = eType::none;
@@ -419,6 +430,7 @@ ExpressionPedal::eType ExpressionPedal::autoDetect(void)
  * 4096 * 0.025 / 3.3 = 31 counts, or ±0.984 on our standard ±1.0
  * analogue range. Thus a target of 0.980 or so is probably sensible!
  */
+WHICHMEM
 int ExpressionPedal::autoCalibrate(float target, float range)
 {
     int result = gainSeek(target - range, target + range);
@@ -427,6 +439,8 @@ int ExpressionPedal::autoCalibrate(float target, float range)
     return result;
 }
 
+
+WHICHMEM
 InterTaskRequest::Result TouchADCtask::doPedalSettings(void* context)
 {
     PedalSettings& settings = *(PedalSettings*) context;
@@ -448,11 +462,13 @@ InterTaskRequest::Result TouchADCtask::doPedalSettings(void* context)
 //    Y88b.  888  888      X88 888 "88b 
 //     "Y888 "Y888888  88888P' 888  888 
 // 
+WHICHMEM
 void TouchADCtask::saveSettings(void)
 {
     mainLCDtask.saveSettings(saveSettingsReq, nullptr, 0); // just pedal stuff, scene is unchanged
 }
 
+WHICHMEM
 void TouchADCtask::pollPedal(void)
 {
     // detect change of pedal
