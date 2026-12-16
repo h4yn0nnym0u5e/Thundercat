@@ -60,7 +60,9 @@ FaderPot PotsTask::allFaders[NUM_FADERS]
   };
 
 StripTask* PotsTask::stripTasks[NUM_POTS]{nullptr};
-MIDIreq PotsTask::midiReqs[NUM_POTS];
+MIDIreq PotsTask::potReqs[NUM_POTS];
+MIDIreq PotsTask::faderReqs[NUM_FADERS];
+MIDIreq PotsTask::buttonReqs[NUM_POTS];
 
 static const int potMap[]   = POT_MAP;
 static const int faderMap[] = FADER_MAP;
@@ -314,26 +316,31 @@ void initSPItimer(TaskHandle_t* pHandle)
 //================================================================================
 void PotsTask::updateADCs(void) 
 {
+  uint16_t* buffer = ADCbuffer+1;
+
+  // Given a potMap[] of {4,2,0,6}, we get a buffer of 16 values thus
+  // 2A, 6A,  2B, 6B,   1A, 5A,  1B, 5B,   0A, 4A,  0B, 4B,   3A, 7A,  3B, 7B
+  for (int i=0;i<NUM_POTS/2;i++) // each ADC hosts 4 pots
   {
-    uint16_t* buffer = ADCbuffer+1;
+    allPots[i+0].update(raw2volts(buffer[potMap[i]*3  ]), raw2volts(buffer[potMap[i]*3+3]));
+    notifyPotOwner(i+0);
+    allPots[i+4].update(raw2volts(buffer[potMap[i]*3+1]), raw2volts(buffer[potMap[i]*3+4]));
+    notifyPotOwner(i+4);
+  }
 
-    // Given a potMap[] of {4,2,0,6}, we get a buffer of 16 values thus
-    // 2A, 6A,  2B, 6B,   1A, 5A,  1B, 5B,   0A, 4A,  0B, 4B,   3A, 7A,  3B, 7B
-    for (int i=0;i<NUM_POTS/2;i++) // each ADC hosts 4 pots
-    {
-      allPots[i+0].update(raw2volts(buffer[potMap[i]*3  ]), raw2volts(buffer[potMap[i]*3+3]));
-      notifyPotOwner(i+0);
-      allPots[i+4].update(raw2volts(buffer[potMap[i]*3+1]), raw2volts(buffer[potMap[i]*3+4]));
-      notifyPotOwner(i+4);
-    }
+  // now do the faders
+  buffer = ADCbuffer;
+  for (int i=0;i<NUM_FADERS;i++) 
+  {
+    allFaders[i].update(raw2volts(buffer[faderMap[i]*3]));
+    notifyFaderOwner(i);
+  }
 
-    // now do the faders
-    buffer = ADCbuffer;
-    for (int i=0;i<NUM_FADERS;i++) 
-    {
-      allFaders[i].update(raw2volts(buffer[faderMap[i]*3]));
-      notifyFaderOwner(i);
-    }
+  // deal with MIDI retries
+  for (int i=0;i<NUM_POTS;i++)
+  {
+    if (potReqs[i].doSend()) notifyPotOwner(i, true);
+    if (faderReqs[i].doSend()) notifyFaderOwner(i, true);
   }
 }
 
@@ -362,19 +369,25 @@ void PotsTask::updateButtons(void)
   {
     if (ButtonsWithLEDs[i]->update().isChangedStatus())
     {
-      //if (i<=BUTTON_LAST_MAIN) // a main control?
-      superTask.buttonChanged(*ButtonsWithLEDs[i]); // yes, tell supervisor task
-      //else
+      superTask.buttonChanged(*ButtonsWithLEDs[i]); // tell supervisor task
       if (i>BUTTON_LAST_MAIN) // a strip control?
       {
         int keyNum = i - BWL_KEYSW1_IDX;
         if (keyNum>=0 && keyNum < NUM_POTS) // valid for a strip...
         {
-          stripTasks[keyNum]->keyChanged(*ButtonsWithLEDs[i]); // ...notify the correct one
-          // TODO: need to tell MIDI task, too
+          if (nullptr != stripTasks[keyNum])
+            stripTasks[keyNum]->keyChanged(*ButtonsWithLEDs[i]); // ...notify the correct one
+          midiTask.sendRaw(ButtonsWithLEDs[i]->isActive()?1.0f:-1.0f, buttonReqs[keyNum], keyNum, CTL_BUTTON);
         }
       }        
     }
+  }
+
+  for (int keyNum = 0; keyNum<NUM_POTS; keyNum++)
+  {
+    int i = keyNum + BWL_KEYSW1_IDX;
+    if (buttonReqs[keyNum].doSend())
+      midiTask.sendRaw(ButtonsWithLEDs[i]->isActive()?1.0f:-1.0f, buttonReqs[keyNum], keyNum, CTL_BUTTON);   
   }
 }
 

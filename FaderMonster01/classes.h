@@ -432,7 +432,15 @@ struct MIDImessage
 {
     int    strip;   // strip (0-7) or CTL_NOT_STRIP
     MIDI_e control; // determines the control settings to use
-    float  value;   // ±1.0f, scaled according to control settings
+    //float  value;   // ±1.0f, scaled according to control settings
+    MIDIcontrolSetting* pSettings;
+    int toSend;
+    bool   noteOff; // true if it's a note control and we want off
+};
+
+struct MIDIscale
+{
+    uint32_t mask, repeat;
 };
 
 class MIDItask : public FaderMonsterTask
@@ -450,6 +458,15 @@ class MIDItask : public FaderMonsterTask
     //------------------------------------------------------------------------
     static constexpr uint32_t senseInterval{300};
     elapsedMillis sensingTimer{0};
+
+    void sendControlChange(int ccNum, int toSend, int MIDIch);
+    void sendProgramChange(int toSend, int MIDIch);
+    void sendAfterTouch(int toSend, int MIDIch);
+    void sendNoteOn(int noteNum, int velocity, int MIDIch);
+    void sendNoteOff(int noteNum, int velocity, int MIDIch);
+    void sendPitchBend(int toSend, int MIDIch);
+    void sendActiveSensing(void);
+    
   public:
     MIDItask(const char* _name, 
               configSTACK_DEPTH_TYPE _stackDepth, 
@@ -462,11 +479,12 @@ class MIDItask : public FaderMonsterTask
     {}
     
     void run(void) override;
-    MIDIcontrolSetting& findSettings(MIDImessage& msg, FaderMonsterSettings& settings = faderMonsterSettings);
+    MIDIcontrolSetting& findSettings(MIDI_e control, int strip, FaderMonsterSettings& settings = faderMonsterSettings);
     static int toInt(MIDIcontrolSetting& ctl, float value);
+    static void setControlType(MIDIcontrolSetting& ctl, MIDIcontrolType t);
     static int lastValues[(int) CTL_COUNT];
-    int& lastSent(MIDImessage& msg);
-    bool sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource);
+    int& lastSent(MIDI_e control, int strip);
+    bool sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource, bool noteOff = false);
     InterTaskRequest::Result sendMIDImessage(InterTaskRequest& req, MIDImessage& msg)
     {
         InterTaskRequest::Result result = InterTaskRequest::Result::done;
@@ -610,7 +628,6 @@ public:
 typedef AT42QT2120<AT42QT2120_Wire_Async> touchChipDriverAsync;
 class TouchTask : public FaderMonsterTask
 {
-public:    
     //------------------------------------------------------------------------
     // stuff to deal with async requests from another task:
     typedef InterTaskRequest::Result (TouchTask::* RequestExecutor)(void*);
@@ -828,10 +845,12 @@ public:
     //------------------------------------------------------------------------
     bool pedalPresent{false};
     elapsedMillis em, detectEm;
-    MIDIreq pedalMIDIreq;
+
     uint32_t enablePedalPrint{0};//{10};
     ExpressionPedal& expressionPedal;
     bool tuningPedal{false}; // true if UI is set to "tuning pedal"
+
+    MIDIreq pedalMIDIreq;
 };
 
 
@@ -1271,7 +1290,9 @@ class StripTask : public FaderMonsterTask
  */
 class PotsTask : public FaderMonsterTask
 { 
-    static MIDIreq midiReqs[NUM_POTS];
+    static MIDIreq potReqs[NUM_POTS];
+    static MIDIreq faderReqs[NUM_FADERS];
+    static MIDIreq buttonReqs[NUM_POTS];
 
     static ContinuousPot allPots[NUM_POTS];     //!< status for all pots
     static FaderPot    allFaders[NUM_FADERS];   //!< status for all faders
@@ -1313,28 +1334,30 @@ class PotsTask : public FaderMonsterTask
 
     //! Notify strip task that the pot it owns has changed value.
     //! Also sends a MIDI message if the value is different from the previous one.
-    void notifyPotOwner(int n) //!< pot instance index
+    void notifyPotOwner(int n, bool retry = false) //!< pot instance index
     { 
-        if (allPots[n].available())
+        if (!retry && allPots[n].available())
         {
             if (nullptr != stripTasks[n]) 
                 stripTasks[n]->potChanged(); 
-
-            midiTask.sendRaw(allPots[n].getCurrent(), midiReqs[n], n, CTL_POT);
+            retry = true;
         }
+
+        if (retry) midiTask.sendRaw(allPots[n].getCurrent(), potReqs[n], n, CTL_POT);
     }
 
     //! Notify strip task that the fader it owns has changed value.
     //! Also sends a MIDI message if the value is different from the previous one.
-    void notifyFaderOwner(int n) //!< fader instance index
+    void notifyFaderOwner(int n, bool retry = false) //!< fader instance index
     { 
-        if (allFaders[n].available())
+        if (!retry && allFaders[n].available())
         {
             if (nullptr != stripTasks[n]) 
                 stripTasks[n]->faderChanged(); 
-
-            midiTask.sendRaw(allFaders[n].getCurrent(), midiReqs[n], n, CTL_FADER);
+            retry = true;
         }
+
+        if (retry) midiTask.sendRaw(allFaders[n].getCurrent(), faderReqs[n], n, CTL_FADER);
     }
 
     // debug stuff
@@ -1406,6 +1429,7 @@ class SmartKnobTask : public FaderMonsterTask
     SmartKnobConfigStackEntry configStack[SK_CONFIG_STACK_SIZE];
     int configStackPointer{0};
     bool configChangePending{false};
+
     MIDIreq midiReq;
     //------------------------------------------------------------------------
 

@@ -119,6 +119,8 @@ void printUIstate(void)
                 superTask.whichUI, superTask.targetUI, superTask.flipui?"set":"clear"
     );
     */
+
+    /*
   Serial.printf("Pot touch strip %02X, super %02X; fader touch strip %02X, super %02X\n",
                   touchTask.pendingStripTouch, touchTask.pendingSuperTouch,
                 touchADCtask.pendingStripTouch, touchADCtask.pendingSuperTouch);
@@ -128,6 +130,7 @@ void printUIstate(void)
   for (int i=0;i<NUM_FADERS;i++)
     Serial.printf("%2d ", touchADCtask.keyStatuses[i].peekExtendedStatus());
   Serial.println();    
+  */
 }
 //================================================================
 

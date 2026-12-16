@@ -265,13 +265,26 @@ struct SmartKnobConfigStackEntry
 };
 
 //! record of MIDI request sent for each controller
-struct MIDIreq
+class MIDIreq
 {
+  public:
+    bool doSend(void)
+    {
+        bool result = false;
+        switch (pendingState)
+        {
+            case idle: break;
+            case newPending: pendingState = isPending; break;
+            case isPending: result = true; break;
+        }
+        return result;
+    }
+
     InterTaskRequest req;   //!< request status
-    int lastValue;          //!< last-sent value (float * 10000)
+    int lastValue;          //!< last-sent value
     elapsedMicros lastTime; //!< time since last sent
     float pendingValue;     //!< value if we couldn't send it
-    bool  isPending{false};
+    enum  {idle, newPending, isPending} pendingState{idle};
 };
 
 //================================================================

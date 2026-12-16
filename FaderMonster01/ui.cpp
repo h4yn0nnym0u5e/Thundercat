@@ -3820,8 +3820,7 @@ UIclass::State MainMIDIsettings::update(Trigger trigger)
                 // control type radio buttons: CC / bend / etc.
                 if (UIradioButton::processTouch(ctlTypeButtons, numCtlTypes, newPt))
                 {
-                    pControl->controlType
-                        = (MIDIcontrolType) (ctlTypeButtons[0].getActive() + 1);
+                    MIDItask::setControlType(*pControl, (MIDIcontrolType) (ctlTypeButtons[0].getActive() + 1));
                     ccNumSlider.forceRedraw();
                     uiChanged = true;
                     result = State::next;

@@ -1,4 +1,5 @@
 #include "header.h"
+//#include "usb_desc.h"
 
 [[maybe_unused]] static void setDriveStrength(void)
 {
@@ -18,35 +19,91 @@ void MIDIbegin(void)
 {
     SerialMIDI.begin();
     pinMode(NOT_MIDI_RX,arduino::INPUT); // restore Rx to normal operation
-    //setDriveStrength();
-    //SerialMIDI.sendNoteOff(0x42, 0x12, 1);
 }
 
 //================================================================
 /* static */ int MIDItask::lastValues[(int) CTL_COUNT];
 //================================================================
 
-int& MIDItask::lastSent(MIDImessage& msg)
+void MIDItask::sendControlChange(int ccNum, int toSend, int MIDIch) 
+{ 
+    SerialMIDI.sendControlChange(ccNum, toSend, MIDIch);
+#if defined(MIDI_INTERFACE)
+    usbMIDI.sendControlChange(ccNum, toSend, MIDIch); 
+#endif // defined(MIDI_INTERFACE)
+}
+
+void MIDItask::sendProgramChange(int toSend, int MIDIch)
+{
+    SerialMIDI.sendProgramChange(toSend, MIDIch);
+#if defined(MIDI_INTERFACE)
+    usbMIDI.sendProgramChange(toSend, MIDIch);
+#endif // defined(MIDI_INTERFACE)
+}
+
+void MIDItask::sendAfterTouch(int toSend, int MIDIch)
+{
+    SerialMIDI.sendAfterTouch(toSend, MIDIch);
+#if defined(MIDI_INTERFACE)
+    usbMIDI.sendAfterTouch(toSend, MIDIch);
+#endif // defined(MIDI_INTERFACE)
+}
+
+void MIDItask::sendNoteOn(int noteNum, int velocity, int MIDIch)
+{
+    SerialMIDI.sendNoteOn(noteNum, velocity, MIDIch);
+#if defined(MIDI_INTERFACE)
+    usbMIDI.sendNoteOn(noteNum, velocity, MIDIch);
+#endif // defined(MIDI_INTERFACE)
+}
+
+void MIDItask::sendNoteOff(int noteNum, int velocity, int MIDIch)
+{
+    SerialMIDI.sendNoteOff(noteNum, velocity, MIDIch);
+#if defined(MIDI_INTERFACE)
+    usbMIDI.sendNoteOff(noteNum, velocity, MIDIch);
+#endif // defined(MIDI_INTERFACE)
+}
+
+void MIDItask::sendPitchBend(int toSend, int MIDIch)
+{
+    SerialMIDI.sendPitchBend(toSend, MIDIch);
+#if defined(MIDI_INTERFACE)
+    usbMIDI.sendPitchBend(toSend, MIDIch); // toSend in range ±8191
+#endif // defined(MIDI_INTERFACE)
+}
+
+void MIDItask::sendActiveSensing(void)
+{
+    SerialMIDI.sendActiveSensing();
+#if defined(MIDI_INTERFACE)
+    usbMIDI.sendActiveSensing();
+#endif // defined(MIDI_INTERFACE)
+}
+
+
+int& MIDItask::lastSent(MIDI_e control, int strip)
 {
     int* pResult = lastValues;
 
-    switch (msg.control)
+    switch (control)
     {
-        case CTL_POT:    pResult = lastValues + (msg.strip * NUM_STRIP_CONTROLS + 0); break;
-        case CTL_FADER:  pResult = lastValues + (msg.strip * NUM_STRIP_CONTROLS + 1); break;
-        case CTL_BUTTON: pResult = lastValues + (msg.strip * NUM_STRIP_CONTROLS + 2); break;
+        case CTL_POT:    pResult = lastValues + (strip * NUM_STRIP_CONTROLS + 0); break;
+        case CTL_FADER:  pResult = lastValues + (strip * NUM_STRIP_CONTROLS + 1); break;
+        case CTL_BUTTON: pResult = lastValues + (strip * NUM_STRIP_CONTROLS + 2); break;
         default:
-            pResult = lastValues + (int) msg.control; 
+            pResult = lastValues + (int) control; 
             break;
     }
 
     return *pResult;
 }
 
-MIDIcontrolSetting& MIDItask::findSettings(MIDImessage& msg, FaderMonsterSettings& settings /* FaderMonsterSettings */)
+
+MIDIcontrolSetting& MIDItask::findSettings(MIDI_e control, int strip, FaderMonsterSettings& settings /* FaderMonsterSettings */)
 {
     MIDIcontrolSetting* ctlSetting{&settings.stripsConfig.controls[0].pot};
-    switch (msg.control)
+    switch (control)
     {
         default: break;
 
@@ -57,9 +114,9 @@ MIDIcontrolSetting& MIDItask::findSettings(MIDImessage& msg, FaderMonsterSetting
         case CTL_SCREEN_Y:  ctlSetting = &settings.miscControls.touchY;    break;
             
         // strip controls
-        case CTL_POT:    ctlSetting = &settings.stripsConfig.controls[msg.strip].pot;    break;
-        case CTL_FADER:  ctlSetting = &settings.stripsConfig.controls[msg.strip].fader;  break;
-        case CTL_BUTTON: ctlSetting = &settings.stripsConfig.controls[msg.strip].button; break;
+        case CTL_POT:    ctlSetting = &settings.stripsConfig.controls[strip].pot;    break;
+        case CTL_FADER:  ctlSetting = &settings.stripsConfig.controls[strip].fader;  break;
+        case CTL_BUTTON: ctlSetting = &settings.stripsConfig.controls[strip].button; break;
     }
 
     return *ctlSetting;
@@ -101,17 +158,36 @@ int MIDItask::toInt(MIDIcontrolSetting& ctl, float value)
     return result;
 }
 
+void MIDItask::setControlType(MIDIcontrolSetting& ctl, MIDIcontrolType t)
+{
+    ctl.controlType = t;
+    switch (t)
+    {
+        default: // MIDI 1.0 values for now
+            ctl.minVal = 0x00;
+            ctl.maxVal = 0x7F;
+            break;
+
+        case MIDIcontrolType::NRPN:
+        case MIDIcontrolType::RPN:
+        case MIDIcontrolType::BEND:
+            ctl.minVal = -8192;
+            ctl.maxVal = +8191;
+            break;
+
+    }
+}
+
 
 InterTaskRequest::Result MIDItask::doSendMIDI(MIDImessage& msg, uint32_t reqTime)
 {
-    MIDIcontrolSetting& ctl = findSettings(msg);
-    //*
+    MIDIcontrolSetting& ctl = *msg.pSettings;
     char buf[20];
     Textifier t{buf,20};
-    int& last = lastSent(msg);
-    int toSend = toInt(ctl, msg.value);
+    int& last = lastSent(msg.control, msg.strip);
+    //int toSend = toInt(ctl, msg.value);
 
-    if (last != toSend)
+    if (last != msg.toSend)
     {
         uint8_t MIDIch = ctl.channel+1; // MIDI library uses 1-based channels
 
@@ -128,18 +204,23 @@ InterTaskRequest::Result MIDItask::doSendMIDI(MIDImessage& msg, uint32_t reqTime
         {
             default: Serial.print('?'); resetSensing = false; break;
 
-            case MIDIcontrolType::CC:   SerialMIDI.sendControlChange(ctl.controlNum, toSend, MIDIch); break;
-            case MIDIcontrolType::PC:   SerialMIDI.sendProgramChange(toSend, MIDIch); break;
-            case MIDIcontrolType::AT:   SerialMIDI.sendAfterTouch(toSend, MIDIch); break;
-            case MIDIcontrolType::NOTE: SerialMIDI.sendNoteOn(ctl.controlNum, toSend, MIDIch); break;
+            case MIDIcontrolType::CC:   sendControlChange(ctl.controlNum, msg.toSend, MIDIch); break;
+            case MIDIcontrolType::PC:   sendProgramChange(msg.toSend, MIDIch); break;
+            case MIDIcontrolType::AT:   sendAfterTouch(msg.toSend, MIDIch); break;
+            case MIDIcontrolType::NOTE: 
+                if (msg.noteOff)
+                    sendNoteOff(ctl.controlNum, msg.toSend, MIDIch);
+                else
+                    sendNoteOn(ctl.controlNum, msg.toSend, MIDIch); 
+                break;
 //            case MIDIcontrolType::RPN:
 //            case MIDIcontrolType::NRPN:
-            case MIDIcontrolType::BEND: SerialMIDI.sendPitchBend(toSend + 8192, MIDIch); break;
+            case MIDIcontrolType::BEND: sendPitchBend(msg.toSend - 8192, MIDIch); break; // make 0-16383 into signed value
         }
         if (resetSensing)
             sensingTimer = 0;
         
-        last = toSend; 
+        last = msg.toSend; 
 //        Serial.println();                   
     }                    
     //*/
@@ -152,27 +233,35 @@ InterTaskRequest::Result MIDItask::doSendMIDI(MIDImessage& msg, uint32_t reqTime
 // We don't send changes of less than 1 part in 10,000; the MIDI
 // task may decimate further depending on whether it's sending
 // MIDI 1.0 or MIDI 2.0 messages.
-bool MIDItask::sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource)
+bool MIDItask::sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource, bool noteOff /* false */)
 {
     bool result = false;
+    const float ROUND_TO{10000.0f};
 
-    int newValue = (int) roundf(value * 10000.0f);
-    if (midiReq.lastValue != newValue)
+    int newValue = (int) roundf(value * ROUND_TO);
+    MIDIcontrolSetting& ctl = findSettings(ctlSource, n);
+    int toSend = toInt(ctl, (float) newValue / ROUND_TO);
+
+    if (midiReq.lastValue != toSend)
     {
         if (midiReq.lastTime >= 1000)
         {
             midiReq.lastTime = 0; // try not to overwhelm Serial (for now)
-            midiReq.lastValue = newValue;
+            midiReq.lastValue = toSend;
             //              strip, control, value
-            MIDImessage msg{n, ctlSource, value};
+            MIDImessage msg{n, ctlSource, &ctl, toSend, noteOff};
             midiTask.sendMIDImessage(midiReq.req, msg);
-            midiReq.isPending = false;
+// if (MIDIreq::idle != midiReq.pendingState) Serial.println("sent");
+            midiReq.pendingState = MIDIreq::idle;
             result = true;
         }
         else // TODO: actually send pending reading!
         {
-            midiReq.isPending = true;                
+            midiReq.pendingState = MIDIreq::idle == midiReq.pendingState 
+                                        ?MIDIreq::newPending
+                                        :MIDIreq::isPending;
             midiReq.pendingValue = value;
+// Serial.printf("%d %d pending...", (int) ctlSource, n);
         }
     }
 
@@ -196,7 +285,7 @@ void MIDItask::run(void)
         if (sensingTimer >= senseInterval)
         {
             sensingTimer = 0;
-            SerialMIDI.sendActiveSensing();
+            sendActiveSensing();
         }
     }
 }
