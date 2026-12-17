@@ -641,4 +641,4 @@ void TouchADCtask::run(void)
 }
 
 
-TouchADCtask touchADCtask{"TouchADC", 512, nullptr, 6, 1, fadersTouch, exprPedal};
+TouchADCtask touchADCtask{"TouchADC", 512, nullptr, 4, 1, fadersTouch, exprPedal};

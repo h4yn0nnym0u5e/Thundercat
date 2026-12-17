@@ -14,10 +14,14 @@
     Serial.printf("MIDI output pad is: %08X\n", *(p->pad));
 }
 //================================================================
+// We add some extra serial buffer space to avoid stalling this
+// high-priority task waiting for free space.
 MIDI_CREATE_INSTANCE(HardwareSerialIMXRT, MIDI_SERIAL, SerialMIDI);
+DMAMEM static uint8_t MIDIbuffer[MIDI_EXTRA_BUFFER];
 void MIDIbegin(void)
 {
     SerialMIDI.begin();
+    MIDI_SERIAL.addMemoryForWrite(MIDIbuffer, MIDI_EXTRA_BUFFER);
     pinMode(NOT_MIDI_RX,arduino::INPUT); // restore Rx to normal operation
 }
 
@@ -31,6 +35,7 @@ void MIDItask::sendControlChange(int ccNum, int toSend, int MIDIch)
 #if defined(MIDI_INTERFACE)
     usbMIDI.sendControlChange(ccNum, toSend, MIDIch); 
 #endif // defined(MIDI_INTERFACE)
+Serial.printf("[%lu] CC,%d,%d,%d\n", millis(), ccNum, toSend, MIDI_SERIAL.availableForWrite());
 }
 
 void MIDItask::sendProgramChange(int toSend, int MIDIch)
@@ -248,8 +253,8 @@ bool MIDItask::sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource, b
         {
             midiReq.lastTime = 0; // try not to overwhelm Serial (for now)
             midiReq.lastValue = toSend;
-            //              strip, control, value
-            MIDImessage msg{n, ctlSource, &ctl, toSend, noteOff};
+            //           strip, control, settings, value
+            MIDImessage msg{n, ctlSource, &ctl,   toSend, noteOff};
             midiTask.sendMIDImessage(midiReq.req, msg);
 // if (MIDIreq::idle != midiReq.pendingState) Serial.println("sent");
             midiReq.pendingState = MIDIreq::idle;

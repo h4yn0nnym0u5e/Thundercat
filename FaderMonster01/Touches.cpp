@@ -415,4 +415,4 @@ SET_LED(xWHITE);
 }
 
 
-TouchTask touchTask{"Touch", 512, nullptr, 7, 1, potsTouch};
+TouchTask touchTask{"Touch", 512, nullptr, 5, 1, potsTouch};

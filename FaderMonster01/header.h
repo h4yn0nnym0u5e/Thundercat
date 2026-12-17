@@ -71,6 +71,10 @@ extern FileSys fileSys;
 
 
 // hacky things to be got rid of later. Probably.
+extern void  dw(int p, int v);
+extern void dlus(uint32_t t);
+extern void sb(uint8_t b);
+
 extern WS2812Serial leds;
 extern uint8_t bits;
 extern bool countBits;
@@ -78,6 +82,7 @@ extern char dbgBuffer[200];
 extern bool dbgWritten;
 extern uint32_t ADCupdateMicros;
 extern int ADCcount;
+extern uint32_t missedADCcallbackCount;
 namespace freertos
 {
     extern TaskHandle_t g_yield_task;

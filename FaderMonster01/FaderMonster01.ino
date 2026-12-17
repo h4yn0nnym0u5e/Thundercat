@@ -72,8 +72,8 @@ TaskHandle_t* handles[]{nullptr, nullptr,    // 0-1
                         &scribbleTask.handle, &mainLCDtask.handle, // 2-3
                         nullptr, nullptr, // 4-5
                         &superTask.handle,  &ringLEDsTask.handle, // 6-7
-                        &smartKnobTask.handle, &potsTask.handle, // 8-9
-                        &touchTask.handle, &touchADCtask.handle, &midiTask.handle}; // 10-12
+                        &smartKnobTask.handle, &touchADCtask.handle, // 8-9
+                        &touchTask.handle, &potsTask.handle, &midiTask.handle}; // 10-12
 WHICHMEM
 void printTaskStates(void)
 {
@@ -99,6 +99,7 @@ void printTaskStates(void)
             );
   }
   Serial.printf("\nMainLCD timeout count: %d\n", mainLCDtask.timeoutCount);
+  Serial.printf("\nMissed ADC callback count: %d\n", missedADCcallbackCount);
   Serial.printf("ADC updates take %uµs; DMA channel bits: %08X; Wire1 MCFGR1: %08X\n", 
                 ADCupdateMicros,
                 dma_channel_allocated_mask,

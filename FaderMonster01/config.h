@@ -158,6 +158,7 @@
 
 // ============== MIDI ==============
 #define MAX_NAME_LENGTH 20
+#define MIDI_EXTRA_BUFFER 1024
 
 // ============== SmartKnob ==============
 #define SK_CONFIG_STACK_SIZE 5

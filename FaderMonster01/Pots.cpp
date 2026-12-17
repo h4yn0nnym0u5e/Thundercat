@@ -271,7 +271,13 @@ static void transferComplete(EventResponderRef evref)
       ADCupdateMicros = micros() - now;
 
       TaskHandle_t owner = *((TaskHandle_t*) evref.getContext());
-      xTaskResumeFromISR(owner);      
+      
+      // notification allows us to wake the task quickly to
+      // process the new data - better than resuming suspended task
+      BaseType_t xHigherPriorityTaskWoken;
+      vTaskNotifyGiveFromISR(owner, &xHigherPriorityTaskWoken);
+      portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
+
       break;
   }
 }
@@ -293,7 +299,9 @@ static void SPItimerCallback(void)
       ADC_SPI.transfer(TxBuffer,pADCraw,sizeof TxBuffer,SPIresponder); // first transfer
   }
   else
+  {
     missedADCcallbackCount++;
+  }
 }
 
 // PeriodicTimer to trigger ADCs to sample analog ports: 
@@ -424,7 +432,8 @@ void PotsTask::run(void)
   while (1)
   {
     ADCtoDo = 8;  // tell timer we're ready for new data...
-    vTaskSuspend(nullptr); // ...suspend until it's available...
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY); // ...we're notified when it's available...
+
     updateADCs();          // ...and process the ADC...
     updateButtons();       // ...and button results 
 
@@ -440,4 +449,4 @@ void PotsTask::run(void)
   }
 }
 
-PotsTask  potsTask("ADCs", 512, nullptr, 3);
+PotsTask  potsTask("ADCs", 512, nullptr, 6);
