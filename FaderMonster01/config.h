@@ -1,6 +1,16 @@
 #if !defined(_CONFIG_H_)
 #define _CONFIG_H_
 
+// ============== USB strings ============
+#undef MANUFACTURER_NAME
+#undef MANUFACTURER_NAME_LEN
+#undef PRODUCT_NAME
+#undef PRODUCT_NAME_LEN
+
+#define MANUFACTURER_NAME 'M','u','s','i','o','T','e','c','h'
+#define MANUFACTURER_NAME_LEN 9
+#define PRODUCT_NAME 'F','a','d','e','r','M','o','n','s','t','e','r'
+#define PRODUCT_NAME_LEN 12
 
 // ============== Pot board ==============
 // common reset pin

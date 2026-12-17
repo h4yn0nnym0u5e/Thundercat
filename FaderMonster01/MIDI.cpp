@@ -35,7 +35,7 @@ void MIDItask::sendControlChange(int ccNum, int toSend, int MIDIch)
 #if defined(MIDI_INTERFACE)
     usbMIDI.sendControlChange(ccNum, toSend, MIDIch); 
 #endif // defined(MIDI_INTERFACE)
-Serial.printf("[%lu] CC,%d,%d,%d\n", millis(), ccNum, toSend, MIDI_SERIAL.availableForWrite());
+//Serial.printf("[%lu] CC,%d,%d,%d\n", millis(), ccNum, toSend, MIDI_SERIAL.availableForWrite());
 }
 
 void MIDItask::sendProgramChange(int toSend, int MIDIch)
@@ -192,7 +192,7 @@ InterTaskRequest::Result MIDItask::doSendMIDI(MIDImessage& msg, uint32_t reqTime
     int& last = lastSent(msg.control, msg.strip);
     //int toSend = toInt(ctl, msg.value);
 
-    if (last != msg.toSend)
+    if (last != msg.toSend && superTask.isRunning)
     {
         uint8_t MIDIch = ctl.channel+1; // MIDI library uses 1-based channels
 

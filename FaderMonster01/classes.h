@@ -614,6 +614,7 @@ public:
 
     char headerText[40]{0}; // header for main LCD screen
     char enteredText[40]{0};
+    bool isRunning{false};
 };
 
 //    888                              888      

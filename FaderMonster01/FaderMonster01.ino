@@ -2,6 +2,18 @@
 #include "header.h"
 #include <usb_names.h>
 
+extern "C" {
+struct usb_string_descriptor_struct usb_string_manufacturer_name = {
+    2 + MANUFACTURER_NAME_LEN * 2,
+    3,
+    MANUFACTURER_NAME
+};
+struct usb_string_descriptor_struct usb_string_product_name = {
+    2 + PRODUCT_NAME_LEN * 2,
+    3,
+    PRODUCT_NAME
+};
+}
 #define WHICHMEM FLASHMEM
 //================================================================
 //                      888    888    d8b                            
@@ -1039,6 +1051,8 @@ void SuperTask::run(void)
 
   buttonWithLED_MAIN_FN.setPixel(xPURPLE);
   buttonWithLED_REAR_FN.setPixel(xPINK);
+
+  isRunning = true;
   
   while (1)
   {
@@ -1067,7 +1081,7 @@ void SuperTask::run(void)
 //                                      888      
 //                                      888      
 //
-static void getSerialNumber(char* sernum);
+static void getSerialNumber(const usb_string_descriptor_struct&, char*);
 WHICHMEM
 void setup() 
 {
@@ -1113,9 +1127,15 @@ void setup()
   Serial.printf("\n[%lu] Serial connected\n" __FILE_NAME__ "; Teensyduino %.2f; " __DATE__ " " __TIME__ "\n", micros(), (float) TEENSYDUINO / 100.0f);
   printSketchInfo();
   {
-    char buf[11];
-    getSerialNumber(buf);
+    char buf[30];
+    getSerialNumber(usb_string_manufacturer_name, buf);
+    Serial.print(buf);
+    getSerialNumber(usb_string_product_name, buf);
+    Serial.printf(" %s\n", buf);
+
+    getSerialNumber(usb_string_serial_number, buf);
     Serial.printf("Teensy serial number is: %s\n", buf);
+
     printLibraryInfo();
   }
 
@@ -1189,12 +1209,12 @@ void setup()
 
 
 WHICHMEM
-static void getSerialNumber(char* sernum)
+static void getSerialNumber(const usb_string_descriptor_struct& desc, char* sernum)
 {
-  //char sernum[10];
-  for (size_t i = 0; i < 10; i++)
-    sernum[i] = usb_string_serial_number.wString[i];
-  sernum[10] = 0;    
+  const size_t len = desc.bLength/2-1;
+  for (size_t i = 0; i < len; i++)
+    sernum[i] = desc.wString[i];
+  sernum[len] = 0;    
 }
 
 //================================================================

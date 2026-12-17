@@ -375,17 +375,19 @@ void PotsTask::updateButtons(void)
 {
   for (int i=0;i<BUTTON_WITH_LED_COUNT;i++)
   {
-    if (ButtonsWithLEDs[i]->update().isChangedStatus())
+    ButtonWithLED& theButton = *ButtonsWithLEDs[i];
+    if (theButton.update().isChangedStatus())
     {
-      superTask.buttonChanged(*ButtonsWithLEDs[i]); // tell supervisor task
+      superTask.buttonChanged(theButton); // tell supervisor task
       if (i>BUTTON_LAST_MAIN) // a strip control?
       {
         int keyNum = i - BWL_KEYSW1_IDX;
         if (keyNum>=0 && keyNum < NUM_POTS) // valid for a strip...
         {
           if (nullptr != stripTasks[keyNum])
-            stripTasks[keyNum]->keyChanged(*ButtonsWithLEDs[i]); // ...notify the correct one
-          midiTask.sendRaw(ButtonsWithLEDs[i]->isActive()?1.0f:-1.0f, buttonReqs[keyNum], keyNum, CTL_BUTTON);
+            stripTasks[keyNum]->keyChanged(theButton); // ...notify the correct one
+          bool buttonActive = theButton.isActive(); 
+          midiTask.sendRaw(buttonActive?1.0f:-1.0f, buttonReqs[keyNum], keyNum, CTL_BUTTON, !buttonActive);
         }
       }        
     }
@@ -394,8 +396,9 @@ void PotsTask::updateButtons(void)
   for (int keyNum = 0; keyNum<NUM_POTS; keyNum++)
   {
     int i = keyNum + BWL_KEYSW1_IDX;
+    bool buttonActive = ButtonsWithLEDs[i]->isActive(); 
     if (buttonReqs[keyNum].doSend())
-      midiTask.sendRaw(ButtonsWithLEDs[i]->isActive()?1.0f:-1.0f, buttonReqs[keyNum], keyNum, CTL_BUTTON);   
+      midiTask.sendRaw(buttonActive?1.0f:-1.0f, buttonReqs[keyNum], keyNum, CTL_BUTTON, !buttonActive);
   }
 }
 
