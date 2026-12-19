@@ -46,6 +46,67 @@ DMAMEM PB_SmartKnobConfig UIsmartConfig;
  * between UI classes
  */
 /* static */ UIclass::UIshared UIclass::uiShared; // defaults in class declaration
+//==================================================================
+//
+//     .d888 888 d8b                                             
+//    d88P"  888 Y8P                                             
+//    888    888                                                 
+//    888888 888 888 88888b.  88888b.   .d88b.  888d888 .d8888b  
+//    888    888 888 888 "88b 888 "88b d8P  Y8b 888P"   88K      
+//    888    888 888 888  888 888  888 88888888 888     "Y8888b. 
+//    888    888 888 888 d88P 888 d88P Y8b.     888          X88 
+//    888    888 888 88888P"  88888P"   "Y8888  888      88888P' 
+//                   888      888                                
+//                   888      888                                
+//                   888      888                                
+//
+WHICHMEM
+void UIsimpleFlipper::flipTo(int ui /* -1 */, bool force /* false */)
+{
+    // make a valid UI number
+    if (ui < 0)
+        ui = whichUI+1;
+    ui = ui % UI_COUNT;
+
+    // flip if needed
+    if (ui != whichUI) // asking to change
+    { 
+        if (flipUI(force)) targetUI = ui;
+    } 
+    else // asking to stay the same, so...
+    {
+        flipui = false; // ...cancel any pending flippage!
+        targetUI = -1;  // any subsequent flip is a new target
+    }
+}
+
+WHICHMEM
+void UIstackedFlipper::pushUI(int ui)
+{
+  if (UIstackIndex < MAIN_UI_STACK_SIZE)
+  {
+    stack[UIstackIndex] = {whichUI};
+    UIstackIndex++;
+    flipTo(ui, true);
+// Serial.printf("[%u] UI push %d\n", micros(), targetUI);
+  }
+}
+
+
+WHICHMEM
+bool UIstackedFlipper::popUI(void)
+{
+  bool result = false;
+  if (UIstackIndex > 0)
+  {
+    UIstackIndex--;
+    flipTo(stack[UIstackIndex].uiNum, true);
+// Serial.printf("[%u] UI pop %d\n", micros(), targetUI);
+    result = true;
+  }
+
+  return result;
+}
 //==========================================================================
 //
 //    888     888 8888888         888                            
@@ -1936,7 +1997,7 @@ UIclass::State MainConfirm::update(Trigger trigger)
                         case State::abandon:  // yes, but we didn't confirm whatever it was
                             uiShared.unset();
                         case State::accept:   // yes, we want to do it!
-                            superTask.popUI();
+                            superTask.flipper.popUI();
                             result = returnState;
                             break;
 
@@ -2335,7 +2396,7 @@ UIclass::State MainSceneFiler::update(Trigger trigger)
                         strcpy(superTask.enteredText, scroller.getCurrentElement()); // initial value
                         uiShared.setup(UIshared::saveFile, superTask.enteredText, saveFileCheck);
                         saveFileCheck(uiShared.text, superTask.headerText);
-                        superTask.pushUI(MAIN_UI_MainQwerty); // push to keyboard; will pop back with result
+                        superTask.flipper.pushUI(MAIN_UI_MainQwerty); // push to keyboard; will pop back with result
                     }                        
                 }
 
@@ -2345,7 +2406,7 @@ UIclass::State MainSceneFiler::update(Trigger trigger)
                     uiShared.setup(UIshared::renameFile, superTask.enteredText, renameFileCheck);
                     sprintf(superTask.headerText, "Rename %s", uiShared.text); // only record of original filename for QWERTY UI!
                     renameFileCheck(uiShared.text, superTask.headerText);
-                    superTask.pushUI(MAIN_UI_MainQwerty); // push to keyboard; will pop back with result
+                    superTask.flipper.pushUI(MAIN_UI_MainQwerty); // push to keyboard; will pop back with result
                 }
 
                 if (buttonDoAction(delFile, newPt, buf, result))
@@ -2356,7 +2417,7 @@ UIclass::State MainSceneFiler::update(Trigger trigger)
 
                     // when the UI pops back, we may want to delete this file
                     uiShared.setup(UIshared::deleteFile, superTask.enteredText); // header won't change
-                    superTask.pushUI(MAIN_UI_MainConfirm); // push to confirm dialogue; will pop back with result
+                    superTask.flipper.pushUI(MAIN_UI_MainConfirm); // push to confirm dialogue; will pop back with result
                 }
             }
         }
@@ -3279,7 +3340,7 @@ UIclass::State MainQwerty::update(Trigger trigger)
                         if (isLifted)
                         {
                             strcpy(superTask.enteredText, entryBuffer);
-                            superTask.popUI();
+                            superTask.flipper.popUI();
                             result = State::accept;
                         }
                         break;
@@ -3306,7 +3367,7 @@ UIclass::State MainQwerty::update(Trigger trigger)
                         {
                             uiShared.unset(); // pretend we have no reason, return nothing
                             result = State::abandon;
-                            superTask.popUI();
+                            superTask.flipper.popUI();
                         }
                         break;
 
@@ -3886,7 +3947,7 @@ UIclass::State MainMIDIsettings::update(Trigger trigger)
                     strcpy(superTask.enteredText, pControl->name);
                     uiShared.text = superTask.enteredText;
 
-                    superTask.pushUI(MAIN_UI_MainQwerty); // push to keyboard; will pop back with result
+                    superTask.flipper.pushUI(MAIN_UI_MainQwerty); // push to keyboard; will pop back with result
                 }
 
                 // in slider that needs to use SmartKnob for fine-tuning

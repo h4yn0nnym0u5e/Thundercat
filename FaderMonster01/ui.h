@@ -54,6 +54,75 @@ struct Trigger
 
 //==================================================================
 //
+//     .d888 888 d8b                                             
+//    d88P"  888 Y8P                                             
+//    888    888                                                 
+//    888888 888 888 88888b.  88888b.   .d88b.  888d888 .d8888b  
+//    888    888 888 888 "88b 888 "88b d8P  Y8b 888P"   88K      
+//    888    888 888 888  888 888  888 88888888 888     "Y8888b. 
+//    888    888 888 888 d88P 888 d88P Y8b.     888          X88 
+//    888    888 888 88888P"  88888P"   "Y8888  888      88888P' 
+//                   888      888                                
+//                   888      888                                
+//                   888      888                                
+//
+class UIsimpleFlipper
+{
+  protected:
+    const int UI_COUNT;
+    uint32_t timeLimit{0};
+    elapsedMillis flipTimer;
+    bool flipui{false};
+    int whichUI, targetUI;
+
+  public:
+    UIsimpleFlipper(int _uicount) : UI_COUNT{_uicount} {}
+    virtual bool flipUI(bool force = false) { return flipui=true; }
+    void flipTo(int ui = -1, bool force = false);
+    bool getFlip(void) { return flipui; }
+    int getWhich(void) { return whichUI; }
+    int getTarget(void) { return flipui?targetUI:-1; }
+    bool doFlip(void) 
+    { 
+        bool result = false;
+        if (flipui && targetUI >= 0)
+        {
+            whichUI = targetUI; 
+            targetUI = -1; 
+            flipui = false; 
+            result = true;
+        }
+        return result;
+    }
+    void setTimer(uint32_t t) { timeLimit = t; flipTimer = 0; }
+    bool timerExpired(void) 
+    { 
+        bool result = flipTimer >= timeLimit; 
+        if (result)
+            timeLimit = 0;
+        return result;
+    }
+};
+
+struct UIflipStackEntry
+{
+    int uiNum;
+};
+
+class UIstackedFlipper : public UIsimpleFlipper
+{
+    UIflipStackEntry stack[MAIN_UI_STACK_SIZE];
+    int UIstackIndex{0};
+  public:
+    UIstackedFlipper(int _uicount) : UIsimpleFlipper{_uicount} {}
+    bool flipUI(bool force = false) { return (0 == UIstackIndex || force)?(flipui = true):false; }
+    void pushUI(int ui);
+    bool popUI(void);
+    bool couldPop(void) { return UIstackIndex > 0;}
+};
+
+//==================================================================
+//
 //    888                                 
 //    888                                 
 //    888                                 

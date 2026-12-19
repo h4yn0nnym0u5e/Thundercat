@@ -121,8 +121,8 @@ WHICHMEM
 InterTaskRequest::Result StripTask::doTouchChange(void* pTouchStatus)
 {
     TouchStatus& theTouch = *(TouchStatus*) pTouchStatus;
-    int touched = targetUI; //whichUI;
-    if (touched < 0) touched = whichUI;
+    int touched = flipper.getTarget(); //whichUI;
+    if (touched < 0) touched = flipper.getWhich();
 
     // Distinguish fader and pot touches
     if (pTouchStatus == &potTouch)
@@ -177,13 +177,14 @@ InterTaskRequest::Result StripTask::doTouchChange(void* pTouchStatus)
     {
       default: break;
       case SCRIBBLE_UI_ScribbleThreePart:
-        if (SCRIBBLE_UI_ScribbleThreePart != targetUI) flipTimer = 0;
+        if (SCRIBBLE_UI_ScribbleThreePart != flipper.getTarget()) 
+          flipper.setTimer(LAZY_FLIP_TIME_MS);
       case SCRIBBLE_UI_ScribbleTwoPart:
       case SCRIBBLE_UI_ScribbleFaderBar:
       case SCRIBBLE_UI_ScribblePotPie:
       {
 //        int oldTarget = targetUI;
-        flipTo(touched);
+        flipper.flipTo(touched);
 // if (1==num && flipui && oldTarget != targetUI)
 //  Serial.printf("[%lu] flip to %d ... \n",micros(), touched);
       }
@@ -276,7 +277,8 @@ void StripTask::run(void)
   {
     default:
       new(_ui.space) ScribbleThreePart; // placement new
-      whichUI = targetUI = SCRIBBLE_UI_ScribbleThreePart;
+      flipper.flipTo(SCRIBBLE_UI_ScribbleThreePart);
+      flipper.doFlip();
       break;
 /*
     case 1:
@@ -308,10 +310,10 @@ void StripTask::run(void)
     bool wait = true;
 
     // see if we need to change the UI appearance
-    if (flipui)
+    if (flipper.getFlip())
     {
       bool flipStillNeeded = false; // usually...
-      switch (targetUI)
+      switch (flipper.getTarget())
       {
         default:
         case SCRIBBLE_UI_ScribbleTestRects: new(_ui.space) ScribbleTestRects; break;
@@ -321,17 +323,17 @@ void StripTask::run(void)
         case SCRIBBLE_UI_ScribbleTwoPart:   new(_ui.space) ScribbleTwoPart;   break;
 
         case SCRIBBLE_UI_ScribbleThreePart:
-          if (flipTimer >= LAZY_FLIP_TIME_MS)
+          //if (flipTimer >= LAZY_FLIP_TIME_MS)
+          if (flipper.timerExpired())
             new(_ui.space) ScribbleThreePart;
           else
             flipStillNeeded = true;
           break;
       }
 
-      flipui = flipStillNeeded;
       if (!flipStillNeeded)
       {
-        whichUI = targetUI;
+        flipper.doFlip();
         ui.begin(scribble, cfg.scribble, num);
 // if (1==num) Serial.printf("[%lu] done\n", micros());
       }

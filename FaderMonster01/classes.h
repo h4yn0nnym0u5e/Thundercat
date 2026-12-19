@@ -535,10 +535,8 @@ public:
     // display UI
     MainUIholder _ui;
     UIclass& ui;
-    bool flipui;
-    int whichUI, targetUI;
-    int UIstack[MAIN_UI_STACK_SIZE];
-    int UIstackIndex{0};
+    UIstackedFlipper flipper{MAIN_UI_COUNT};
+
     uint32_t doneFlags{UINT32_MAX}; // everything is done
     bool processUI(void);
     void copyName(char* name);
@@ -560,28 +558,10 @@ public:
               int _queueLength = 1)
     : FaderMonsterTask{_name, _stackDepth, _params, _priority},
       reqQueue{_queueLength},
-      ui{*((UIclass*) _ui.space)}, flipui{false}, whichUI{0}
+      ui{*((UIclass*) _ui.space)}
     {}
     
     void run(void) override;
-    bool flipUI(bool force = false) { return (0 == UIstackIndex || force)?(flipui = true):false; }
-    void flipTo(int ui = -1, bool force = false) 
-    { 
-        if (ui < 0)
-            ui = whichUI+1;
-
-        if (flipUI(force)) 
-        { 
-            int newUI = ui % MAIN_UI_COUNT;
-
-            if (whichUI != newUI)
-                targetUI = newUI;
-            else
-                flipui = false;
-        } 
-    }
-    void pushUI(int ui);
-    void popUI(void);
     void requestPowerOff(void) { powerOffRequested = true; }
 
     //------------------------------------------------------------------------
@@ -1144,10 +1124,6 @@ class StripTask : public FaderMonsterTask
     ScribbleUIholder _ui;
     UIclass& ui;
 
-    bool flipui{false};
-    int whichUI, targetUI; // task chooses initial value
-    elapsedMillis flipTimer;
-
   public:
     StripTask(const char* _name, 
               configSTACK_DEPTH_TYPE _stackDepth, 
@@ -1242,26 +1218,7 @@ class StripTask : public FaderMonsterTask
         return reqQueue.request(entry, 0);
     }
 
-    bool flipUI(bool force = false) { return /* (0 == UIstackIndex || force)? */(flipui = true) /* :false */ ; }
-    void flipTo(int ui = -1, bool force = false) 
-    { 
-        // make a valid UI number
-        if (ui < 0)
-            ui = whichUI+1;
-        ui = ui % SCRIBBLE_UI_COUNT;
-
-        // flip if needed
-        if (ui != whichUI) // asking to change
-        { 
-            if (flipUI(force)) targetUI = ui;
-        } 
-        else // asking to stay the same, so...
-        {
-            flipui = false; // ...cancel any pending flippage!
-            targetUI = -1;  // any subsequent flip is a new target
-        }
-    }
-
+    UIsimpleFlipper flipper{SCRIBBLE_UI_COUNT};
     int num; // which strip this is (0-7)
     static int globalBright;
     int bright;
@@ -1428,7 +1385,7 @@ class SmartKnobTask : public FaderMonsterTask
     static SmartKnobTask* pThisTask;
     //const PB_SmartKnobConfig* pCurrentConfig{nullptr};
     SmartKnobConfigStackEntry configStack[SK_CONFIG_STACK_SIZE];
-    int configStackPointer{0};
+    //int configStackPointer{0};
     bool configChangePending{false};
 
     MIDIreq midiReq;
@@ -1453,7 +1410,9 @@ class SmartKnobTask : public FaderMonsterTask
 
     static PB_SmartKnobConfig configs[5];
     int whichConfig;
+    int configStackPointer{0};
     int last_position;
+    int getConfig(void) { return configStack[configStackPointer].config.led_hue; }
 };
 
 

@@ -48,6 +48,19 @@ FaderMonsterSettings faderMonsterSettings{{stripColours,stripControls}, miscCont
 FaderMonsterLast faderMonsterLast{{"scene-1.csv"}, {66, -0.777f, +0.777f}};
 TFTcolours ColoursRGB{TFT_RED, TFT_GREEN, TFT_BLUE};
 
+static ButtonWithLED* NavButtons[] {
+  &buttonWithLED_NAV_UP, &buttonWithLED_NAV_DN,
+  &buttonWithLED_NAV_OP, &buttonWithLED_NAV_XY
+};
+
+static void setNavColours(int up, int dn, int op, int xy)
+{
+  NavButtons[0]->setPixel(up<0?xRED:up);
+  NavButtons[1]->setPixel(dn<0?xYELLOW:dn);
+  NavButtons[2]->setPixel(op<0?xGREEN:op);
+  NavButtons[3]->setPixel(xy<0?xCYAN:xy);
+}
+
 //================================================================
 // one source of truth on where / how to allocate a 
 // buffer used for DMA transfer of sprite image data
@@ -294,7 +307,7 @@ SKcount++;
         if (skReport.max != 255) // don't use fine values for flipping UI
         {
 // Serial.printf("[%lu] : Position: %d\n", skReport.ms, skReport.position);
-          flipTo(skReport.position % MAIN_UI_MainFlipLimit);
+          flipper.flipTo(skReport.position % MAIN_UI_MainFlipLimit);
         }
       }
       //else
@@ -346,7 +359,7 @@ void pollPowerButton(void)
         break;
 
       case TouchStatus::eStatus::JUST_OFF:
-        superTask.flipTo();
+        superTask.flipper.flipTo();
         break;
 
       case TouchStatus::eStatus::OFF: // released after power-up etc.
@@ -465,6 +478,7 @@ bool SuperTask::sendMIDI(bool b)
   if (result && !b) // stopping MIDI
   {
     smartKnobTask.popConfig(generalRequest); // UI will have pushed to "pitch bend"
+Serial.println("pop");
   }
 
   return sendingMIDI();
@@ -497,20 +511,21 @@ bool SuperTask::processUI(void)
   bool wait = true;
 
   // test of changing UI classes on the fly
-  if (flipui // set by power button brief press, call to flipTo(n), pushUI() or popUI()
+  if (flipper.getFlip() // set by power button brief press, call to flipTo(n), pushUI() or popUI()
    && !ui.isPushResult()) // can't flip yet, we have a pending result to use
   {
-    flipui = false; // this is kinda important!
+    flipper.doFlip(); // this is kinda important! Sets new UI number from target
 
     bool stopSendingMIDI = touchTask.sendingMIDI(); // see if UI is sending MIDI now
+    bool setDefaultNavs = true;
 
-    whichUI = targetUI;      // flip to the next UI
     touchADCtask.tuningPedal = false; // assume this
-    switch (whichUI)
+    switch (flipper.getWhich())
     {
       case MAIN_UI_MainFlipLimit:
       default:
-        whichUI = 0;
+        flipper.flipTo(0,true);
+        flipper.doFlip();
         // fall through
 
       case MAIN_UI_MainColourPicker:
@@ -535,7 +550,9 @@ bool SuperTask::processUI(void)
       case MAIN_UI_MainConfirm:
         if (0 == headerText[0])
           sprintf(headerText,"Confirm Stuff!");
-        new(_ui.space) MainConfirm; 
+        new(_ui.space) MainConfirm;
+        setNavColours(xGREY, xGREEN, xRED, xGREY);
+        setDefaultNavs = false;
         break;
 
       case MAIN_UI_MainExprTune:
@@ -554,12 +571,19 @@ bool SuperTask::processUI(void)
       case MAIN_UI_MainXYcontrol:
         new(_ui.space) MainXYcontrol; // begin() will start sending MIDI...
         stopSendingMIDI = false;      // ...don't stop it!
+        if (flipper.couldPop())
+          setNavColours(xGREY, xGREY, -1, xGREY); 
+        else
+          setNavColours(-1, -1, xGREY, xGREY); 
+        setDefaultNavs = false;
         break;
     }
 // Serial.printf("[%u] Begin UI %d\n", micros(), whichUI);
     ui.begin(mainLCDtask.getSprite(), faderMonsterSettings.mainColours);
     if (stopSendingMIDI)
       sendMIDI(false);
+    if (setDefaultNavs)
+      setNavColours(-1, -1, xGREY, -1);
   }
 
   // we're responsible solely for the UI - real-time MIDI etc.
@@ -604,6 +628,19 @@ Serial.printf("%s '%s'\n",
                 default:
                   break;
 
+                case BWL_NAV_OP_IDX:
+                  if (flipper.getWhich() == MAIN_UI_MainXYcontrol && flipper.popUI())
+                  {
+                    forceSmartKnobPosition(flipper.getTarget());
+                    sendMIDI(false);
+                  }
+                  break;
+
+                case BWL_NAV_XY_IDX:
+                  if (flipper.getWhich() != MAIN_UI_MainXYcontrol)
+                    flipper.pushUI(MAIN_UI_MainXYcontrol);
+                  break;
+
 /*
  This is a bit rubbish. If we flip directly then tell the SmartKnob, 
  we get stale reports and a lot of flickering, often ending up on 
@@ -612,13 +649,13 @@ Serial.printf("%s '%s'\n",
  works, but it's very far from elegant...
 */                  
                 case BWL_NAV_DN_IDX:
-                  if (whichUI < MAIN_UI_MainFlipLimit)
-                    forceSmartKnobPosition((whichUI + MAIN_UI_MainFlipLimit - 1) % MAIN_UI_MainFlipLimit);
+                  if (flipper.getWhich() < MAIN_UI_MainFlipLimit)
+                    forceSmartKnobPosition((flipper.getWhich() + MAIN_UI_MainFlipLimit - 1) % MAIN_UI_MainFlipLimit);
                   break;
 
                 case BWL_NAV_UP_IDX:
-                  if (whichUI < MAIN_UI_MainFlipLimit)
-                    forceSmartKnobPosition((whichUI + 1) % MAIN_UI_MainFlipLimit);
+                  if (flipper.getWhich() < MAIN_UI_MainFlipLimit)
+                    forceSmartKnobPosition((flipper.getWhich() + 1) % MAIN_UI_MainFlipLimit);
                   break;
               }
             }
@@ -655,29 +692,6 @@ Serial.printf("%s '%s'\n",
   return wait;
 }
 
-WHICHMEM
-void SuperTask::pushUI(int ui)
-{
-  if (UIstackIndex < MAIN_UI_STACK_SIZE)
-  {
-    UIstack[UIstackIndex] = whichUI;
-    UIstackIndex++;
-    flipTo(ui, true);
-// Serial.printf("[%u] UI push %d\n", micros(), targetUI);
-  }
-}
-
-
-WHICHMEM
-void SuperTask::popUI(void)
-{
-  if (UIstackIndex > 0)
-  {
-    UIstackIndex--;
-    flipTo(UIstack[UIstackIndex], true);
-// Serial.printf("[%u] UI pop %d\n", micros(), targetUI);
-  }
-}
 
 //    888                            8888888888       
 //    888                            888              
@@ -758,13 +772,13 @@ void SuperTask::loopFn(void)
 
   // deal with power button
   pollPowerButton();
-  if (powerOffRequested && MAIN_UI_MainConfirm != whichUI)
+  if (powerOffRequested && MAIN_UI_MainConfirm != flipper.getWhich())
   {
     // always confirm for now; should be dependent on changed settings
     strcpy(headerText, "Power off?");
     strcpy(enteredText, "power off");
     UIclass::uiShared.setup(UIclass::UIshared::Reason::powerOff);
-    pushUI(MAIN_UI_MainConfirm);
+    flipper.pushUI(MAIN_UI_MainConfirm);
   }
 
   if (processUI())
@@ -904,10 +918,19 @@ void SuperTask::loopFn(void)
       case 'k': // set SmartKnob config
       {
         char n = Serial.read();
-        if (n >= '0' && n <= '4')
+
+        switch (n)
         {
-          smartKnobTask.whichConfig = n - '0'; // hackety hack hack hack!
-          smartKnobTask.setConfig(generalRequest, SmartKnobTask::configs[n-'0']);
+          case '0' ... '4':
+            smartKnobTask.whichConfig = n - '0'; // hackety hack hack hack!
+            smartKnobTask.setConfig(generalRequest, SmartKnobTask::configs[n-'0']);
+            break;
+
+          default:
+            Serial.printf("Config %d; stack %d\n", 
+                          smartKnobTask.getConfig(), // LED colour
+                          smartKnobTask.configStackPointer
+                        );
         }
       }
         break;
@@ -1039,15 +1062,11 @@ void SuperTask::run(void)
   for (int i=0;i<200 && !mainLCDtask.tftInitComplete(); i++)
     vTaskDelay(10);
 
-    // set the initial UI presentation on the display
+  // set the initial UI presentation on the display
   Serial.println("Init supervisor UI");
   new(_ui.space) MainColourPicker; // placement new
   ui.begin(mainLCDtask.getSprite(), faderMonsterSettings.mainColours);
-
-  buttonWithLED_NAV_UP.setPixel(xRED);
-  buttonWithLED_NAV_DN.setPixel(xYELLOW);
-  buttonWithLED_NAV_OP.setPixel(xGREEN);
-  buttonWithLED_NAV_XY.setPixel(xCYAN);
+  setNavColours(-1, -1, xGREY, -1);
 
   buttonWithLED_MAIN_FN.setPixel(xPURPLE);
   buttonWithLED_REAR_FN.setPixel(xPINK);

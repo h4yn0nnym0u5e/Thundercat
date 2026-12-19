@@ -63,6 +63,7 @@
 #define xPURPLE 0x2000C0
 #define xPINK   0xC00060
 #define xWHITE  0xC0C0C0
+#define xGREY   0x101010 // "greyed-out"
 #define xBLACK  0x000000
 
 // ============== Scribble board ==============
