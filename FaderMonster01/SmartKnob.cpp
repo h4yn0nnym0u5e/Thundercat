@@ -195,6 +195,7 @@ InterTaskRequest::Result SmartKnobTask::doSetConfig(void* _PB_SmartKnobConfig)
     return result;
 }
 
+/*
 InterTaskRequest::Result SmartKnobTask::doPushConfig(void* _PB_SmartKnobConfig)
 {
     InterTaskRequest::Result result = InterTaskRequest::Result::failed;
@@ -213,6 +214,7 @@ InterTaskRequest::Result SmartKnobTask::doPushConfig(void* _PB_SmartKnobConfig)
     }
     return result;
 }
+*/
 
 InterTaskRequest::Result SmartKnobTask::doSetPosition(void* pPosition)
 {
@@ -226,6 +228,7 @@ InterTaskRequest::Result SmartKnobTask::doSetPosition(void* pPosition)
     return result;
 }
 
+/*
 InterTaskRequest::Result SmartKnobTask::doPopConfig(void* nothing)
 {
     InterTaskRequest::Result result = InterTaskRequest::Result::failed;
@@ -243,6 +246,7 @@ InterTaskRequest::Result SmartKnobTask::doPopConfig(void* nothing)
 // Serial.printf("SK pop: %d\n", (int) result);
     return result;
 }
+*/ 
 
 //========================================================================
 //
@@ -271,6 +275,7 @@ InterTaskRequest& SmartKnobTask::setConfig(InterTaskRequest& req, const PB_Smart
     return req;
 }
 
+/*
 InterTaskRequest& SmartKnobTask::pushConfig(InterTaskRequest& req, const PB_SmartKnobConfig& cfg)
 {
     requestPayload payload{&SmartKnobTask::doPushConfig, (void*) &cfg};
@@ -291,6 +296,7 @@ InterTaskRequest& SmartKnobTask::popConfig(InterTaskRequest& req)
 
     return req;
 }
+*/ 
 
 InterTaskRequest& SmartKnobTask::setPosition(InterTaskRequest& req, const int32_t pos)
 {
@@ -369,7 +375,7 @@ void SmartKnobTask::run(void)
     knobSerial.setStream(&SK_SERIAL);
     knobSerial.setPacketHandler(knobPacketHandler);
 
-    knobSendConfig(configs[4]); // send initial config
+    knobSendConfig(configs[DEFAULT_SK_CONFIG]); // send initial config
     Serial.printf("[%lu] SmartKnob ready\n", micros());
 
     while (1)

@@ -1404,8 +1404,8 @@ class SmartKnobTask : public FaderMonsterTask
     
     void run(void) override;
     InterTaskRequest& setConfig(InterTaskRequest& req, const PB_SmartKnobConfig& cfg);
-    InterTaskRequest& pushConfig(InterTaskRequest& req, const PB_SmartKnobConfig& cfg);
-    InterTaskRequest& popConfig(InterTaskRequest& req);
+    //InterTaskRequest& pushConfig(InterTaskRequest& req, const PB_SmartKnobConfig& cfg);
+    //InterTaskRequest& popConfig(InterTaskRequest& req);
     InterTaskRequest& setPosition(InterTaskRequest& req, const int32_t position);
 
     static PB_SmartKnobConfig configs[5];

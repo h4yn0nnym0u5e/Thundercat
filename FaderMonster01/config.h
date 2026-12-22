@@ -118,6 +118,7 @@
 #define FMT_DP xFMT_DP(SCRIBBLE_DP)
 #define CHGTHR_DP xCHG_DP(SCRIBBLE_DP)
 
+#define DEFAULT_SK_CONFIG SmartKnobConfig::COARSE_WEAK
 #define MAIN_UI_STACK_SIZE   5
 #define LAZY_FLIP_TIME_MS  500 // time taken to flip UI when touch ends
 

@@ -516,12 +516,14 @@ InterTaskRequest& UIclass::writeToMainLCD(void)
     if (updateReq.isInactive())
     {
         result = &updateReq;
+        char before = result->status, after;
         mainLCDtask.updateDirty(updateReq, *pSprite, 0);
 
         if (result->isFailed())  // main LCD queue full: will re-try
         {
-            //Serial.printf("mainLCD write failed (%c -> %c)\n", before, after);
-            vTaskDelay(1);
+            after = result->status;
+            Serial.printf("mainLCD write failed (%c -> %c)\n", before+'0', after+'0');
+            vTaskDelay(100);
         }
         else
         {
@@ -531,6 +533,7 @@ InterTaskRequest& UIclass::writeToMainLCD(void)
                 state = UIclass::State::busy;
         }
     }
+else Serial.printf("mainLCD write failed (%d)\n", updateReq.status);
 
     return *result;
 }
@@ -566,17 +569,17 @@ bool UIclass::writeFinished(void)
  * (or other 0-127 value )
  */
 WHICHMEM
-void UIclass::setSmartKnobFine(const char* legend, int initValue)
+void UIclassMain::setSmartKnobFine(const char* legend, int initValue)
 {
-
-    UIsmartConfig = SmartKnobTask::configs[3]; // hacky hack...
+    SmartKnobConfig cfg = SmartKnobConfig::FINE;
+    UIsmartConfig = SmartKnobTask::configs[cfg];
     UIsmartConfig.position = initValue;
     UIsmartConfig.max_position = 127;
     UIsmartConfig.position_width_radians = 2.0 * PI / 180;
     strcpy(UIsmartConfig.text, legend);
     UIsmartConfig.led_hue = 140; //cyan
 
-    pushSmartKnob();
+    setSmartKnob(cfg);
 }
 
 /**
@@ -584,32 +587,51 @@ void UIclass::setSmartKnobFine(const char* legend, int initValue)
  * (or other ±1.0 value )
  */
 WHICHMEM
-void UIclass::setSmartKnobBend(const char* legend)
+void UIclassMain::setSmartKnobBend(const char* legend)
 {
-
-    UIsmartConfig = SmartKnobTask::configs[2]; // hacky hack...
+    SmartKnobConfig cfg = SmartKnobConfig::BEND;
+    UIsmartConfig = SmartKnobTask::configs[cfg]; 
     strcpy(UIsmartConfig.text, legend);
     // UIsmartConfig.led_hue = 45; // yellow
 
-    pushSmartKnob();
+    setSmartKnob(cfg);
 }
 
+
 WHICHMEM
-void UIclass::pushSmartKnob(void)
+void UIclassMain::setSmartKnob(SmartKnobConfig cfg)
 {
-    smartKnobTask.pushConfig(skReq, UIsmartConfig);
+    skLastPosition = smartKnobTask.last_position;
+Serial.printf("set SmartKnob config %d; position %d\n", cfg, skLastPosition);
+    smartKnobTask.setConfig(skReq, UIsmartConfig);
     ownsSmartKnob = true;
+    uiShared.currentSKconfig = cfg;
 }
 
+
 WHICHMEM
-void UIclass::popSmartKnob(void)
+void UIclassMain::setDefaultSmartKnob(void)
 {
-    smartKnobTask.popConfig(skReq);
+    // on construction accept current SmartKnob position
+    if (skLastPosition == SK_AT_CONSTRUCTION)
+        skLastPosition = smartKnobTask.last_position;
+
+    if (uiShared.currentSKconfig != skConfig
+     || skLastPosition != smartKnobTask.last_position)
+    {
+Serial.printf("set SK default config %d; position %d\n", skConfig, skLastPosition);
+        UIsmartConfig = SmartKnobTask::configs[skConfig];
+        UIsmartConfig.position = skLastPosition;
+        smartKnobTask.setConfig(skReq, UIsmartConfig);
+        uiShared.currentSKconfig = skConfig;
+    }
     ownsSmartKnob = false;
 }
 
+
+
 WHICHMEM
-void UIclass::setSmartKnobValue(int value)
+void UIclassMain::setSmartKnobValue(int value)
 {
     UIsmartConfig.position = value;
     smartKnobTask.setConfig(skReq, UIsmartConfig);
@@ -1782,97 +1804,6 @@ UIclass::State ScribbleThreePart::update(Trigger trigger)
 //    888       888 "Y888888 888 888  888 88888888 "Y8888P"  8888888P"  
 // 
 //==================================================================
-//
-//    888                     888    8888888b.                   888             
-//    888                     888    888   Y88b                  888             
-//    888                     888    888    888                  888             
-//    888888 .d88b.  .d8888b  888888 888   d88P .d88b.   .d8888b 888888 .d8888b  
-//    888   d8P  Y8b 88K      888    8888888P" d8P  Y8b d88P"    888    88K      
-//    888   88888888 "Y8888b. 888    888 T88b  88888888 888      888    "Y8888b. 
-//    Y88b. Y8b.          X88 Y88b.  888  T88b Y8b.     Y88b.    Y88b.       X88 
-//     "Y888 "Y8888   88888P'  "Y888 888   T88b "Y8888   "Y8888P  "Y888  88888P' 
-//
-WHICHMEM
-UIclass::State AnyTestRects::begin(TFT_eSprite& sprite, colours_t c)
-{
-    UIclass::begin(sprite, c);
-    pSprite->fillScreen(colours.bg);
-    pSprite->setTextFont(1);
-
-    return State::push; // need to update display
-}
-
-WHICHMEM
-uint32_t AnyTestRects::poll(void)
-{
-    uint32_t result = interval;
-    if (intervalElapsed(100'000)) // every 100ms
-    {
-        state = State::next; // do next (and only) step
-        phase = drawingRect;
-    }
-    return result;
-}
-
-WHICHMEM
-UIclass::State AnyTestRects::update(Trigger trigger)
-{
-    State result = State::push; 
-
-    switch (trigger.type)
-    {
-        default: // we don't react to that trigger type
-            // Serial.print("meh ");
-            result = reject(trigger);
-            break;
-
-        //----------------------------------------------------------------------
-        case Trigger::eTriggerType::nextPhase:
-            switch (phase)
-            {
-                default:    // nothing pending
-                    result = State::done;
-                    break;
-
-                case drawingRect:
-                    phase = idle;
-                    randomRect();
-                    break;
-            }
-            break;
-    }
-
-    state = result; // hang on to result for later
-
-    return result;
-}
-
-WHICHMEM
-void AnyTestRects::randomRect(void)
-{
-  int x,y, w, h;
-  w = random(140); h = random(80);
-  uint16_t colour = random(65536);
-
-  do
-  {
-    x = random(pSprite->width());
-    y = random(pSprite->height());
-  } while (x+w > pSprite->width() || y+h > pSprite->height() - 25);
-
-  pSprite->setViewport(x,y,w,h);
-  pSprite->fillScreen(colour);
-
-  char buf[50];
-  sprintf(buf,"%dx%d @ %d,%d", w,h,x,y);
-  
-  pSprite->setTextColor(~colour);
-  pSprite->setTextWrap(true);
-  pSprite->drawString(buf,1,1);
-  pSprite->resetViewport();
-}
-
-
 //==================================================================
 //                               .d888 d8b                       
 //                              d88P"  Y8P                       
@@ -1906,7 +1837,7 @@ bool MainConfirm::buttonDoAction(UIbutton& but,  //<! button we're checking
 WHICHMEM
 UIclass::State MainConfirm::begin(TFT_eSprite& sprite, colours_t c)
 {
-    UIclass::begin(sprite, c);
+    UIclassMain::begin(sprite, c);
 
     // set up screen sprite...
     // rounded rectangle
@@ -2117,7 +2048,7 @@ ScrollerResult fileSysTextGen(int n,        //!< element number
 WHICHMEM
 UIclass::State MainSceneFiler::begin(TFT_eSprite& sprite, colours_t c)
 {
-    UIclass::begin(sprite, c);
+    UIclassMain::begin(sprite, c);
 
     // set up screen sprite...
     pSprite->fillScreen(colours.bg);
@@ -2800,7 +2731,7 @@ bool MainColourPicker::buttonDoAction(UIgraphicButton& but,  //<! button we're c
 WHICHMEM
 UIclass::State MainColourPicker::begin(TFT_eSprite& sprite, colours_t c)
 {
-    UIclass::begin(sprite, c);
+    UIclassMain::begin(sprite, c);
 
     pSprite->fillScreen(TFT_BLACK);
     hueCircle(hueX,hueY, 100,80, TFT_BLACK);            // hue circle
@@ -3182,7 +3113,7 @@ WHICHMEM
 UIclass::State MainQwerty::begin(TFT_eSprite& sprite, colours_t c)
 {
     State result = State::push;
-    UIclass::begin(sprite, c); // do standard setup
+    UIclassMain::begin(sprite, c); // do standard setup
     kbdTop = pSprite->height() - (kHeight + kPadding)*4 - 10;
 
     // clear screen
@@ -3463,7 +3394,7 @@ WHICHMEM
 UIclass::State MainExprTune::begin(TFT_eSprite& sprite, colours_t c)
 {
     State result = State::push;
-    UIclass::begin(sprite, c); // do standard setup
+    UIclassMain::begin(sprite, c); // do standard setup
 
     // clear screen
     pSprite->fillScreen(colours.bg);
@@ -3644,7 +3575,7 @@ WHICHMEM
 UIclass::State MainSceneLoad::begin(TFT_eSprite& sprite, colours_t c)
 {
     State result = State::push;
-    UIclass::begin(sprite, c); // do standard setup
+    UIclassMain::begin(sprite, c); // do standard setup
     setColours<UIvGradButton>(sceneButtons, numScenes, c);
     
     // clear screen
@@ -3750,7 +3681,7 @@ WHICHMEM
 UIclass::State MainMIDIsettings::begin(TFT_eSprite& sprite, colours_t c)
 {
     State result = State::push;
-    UIclass::begin(sprite, c); // do standard setup
+    UIclassMain::begin(sprite, c); // do standard setup
     setColours<UIradioButton>(ctlTypeButtons, numCtlTypes, c);
     setColours<UIradioButton>(ctlSelectButtons, numCtlSrcs, c);
     selectStrip(uiShared.strip,uiShared.control); // initialises pControl
@@ -3961,7 +3892,7 @@ UIclass::State MainMIDIsettings::update(Trigger trigger)
 
                 // no longer needs SmartKnob - release it
                 if (ownsSmartKnob && !needsSmartKnob)
-                    popSmartKnob();
+                    setDefaultSmartKnob();
             }
         }
             break;
@@ -4069,6 +4000,13 @@ UIclass::State MainMIDIsettings::update(Trigger trigger)
 //    d88P   Y88b     888   "Y8888P "Y88P"  888  888  "Y888 888     "Y88P"  888 
 // 
 WHICHMEM
+MainXYcontrol::MainXYcontrol(void)
+{
+    // override SmartKnob setting before begin() is called:
+    skConfig = SmartKnobConfig::BEND;
+}
+
+WHICHMEM
 void MainXYcontrol::_unDrawCircle(GTPoint& pt)
 {
     //pSprite->fillCircle(pt.x,pt.y,CIRCLE_RADIUS,TFT_NAVY);
@@ -4090,7 +4028,7 @@ void MainXYcontrol::_drawCircle(GTPoint& pt)
 WHICHMEM
 UIclass::State MainXYcontrol::begin(TFT_eSprite& sprite, colours_t c)
 {
-    UIclass::begin(sprite, c);
+    UIclassMain::begin(sprite, c);
     pAnimationSprite = &mainLCDtask.getAnimationSprite();
     pAnimationSprite->setTextPadding(0);
 

@@ -264,6 +264,8 @@ struct SmartKnobConfigStackEntry
     bool sendingMIDI;
 };
 
+enum SmartKnobConfig {COARSE_STRONG, UNBOUNDED, BEND, FINE, COARSE_WEAK};
+
 //! record of MIDI request sent for each controller
 class MIDIreq
 {

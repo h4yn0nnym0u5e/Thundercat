@@ -477,7 +477,7 @@ bool SuperTask::sendMIDI(bool b)
 
   if (result && !b) // stopping MIDI
   {
-    smartKnobTask.popConfig(generalRequest); // UI will have pushed to "pitch bend"
+    //smartKnobTask.popConfig(generalRequest); // UI will have pushed to "pitch bend"
 Serial.println("pop");
   }
 
@@ -493,12 +493,12 @@ void SuperTask::forceSmartKnobPosition(int n)
 {
   if (smartKnobTask.sendingMIDI())
   {
-    smartKnobTask.popConfig(generalRequest);
-    generalRequest.waitComplete(); // default is 10ms
+    //smartKnobTask.popConfig(generalRequest);
+    //generalRequest.waitComplete(); // default is 10ms
   }
-  smartKnobTask.setPosition(generalRequest, n);
-  smartKnobTask.sendMIDI(false);
   ui.ownsSmartKnob = false; // no longer owns it, allow SK message to flip
+  smartKnobTask.sendMIDI(false);
+  smartKnobTask.setPosition(generalRequest, n);
 }
 
 /**
@@ -589,6 +589,7 @@ bool SuperTask::processUI(void)
   // we're responsible solely for the UI - real-time MIDI etc.
   // is dealt with separately by a high-priority task
   [[maybe_unused]] uint32_t pollInterval = ui.poll(); // allow UI to do internally-timed stuff
+static UIclass::State lastState{-1}; if (ui.state != lastState)  { Serial.println((int) ui.state); lastState = ui.state; }
   switch (ui.state)
   {     
       case UIclass::State::accept:
@@ -622,7 +623,7 @@ Serial.printf("%s '%s'\n",
             // may need a clever strategy for long or double-presses
             if (but.isChangedStatus() && TouchStatus::eStatus::ON == but.getExtendedStatus())
             {
-//Serial.print("changed and ON");
+Serial.printf("Button %d changed and ON; ui #%d; UI %s SmartKnob\n", but.index, flipper.getWhich(), ui.ownsSmartKnob?"owns":"does not own");
               switch (but.index)
               {
                 default:
@@ -686,7 +687,10 @@ Serial.printf("%s '%s'\n",
 
       case UIclass::State::busy:
         if (ui.writeFinished())
+        {
+Serial.println("push done");
             wait = false;
+        }
         break;
   }
   return wait;

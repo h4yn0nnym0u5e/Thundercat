@@ -211,13 +211,6 @@ class UIclass
     InterTaskRequest& writeToMainLCD(void);
     InterTaskRequest& writeToScribble(void);
 
-    // SmartKnob methods
-    void pushSmartKnob(void);
-    void popSmartKnob(void);
-    void setSmartKnobFine(const char* legend, int initValue);
-    void setSmartKnobBend(const char* legend);
-    void setSmartKnobValue(int value);
-
     // general utilities
     virtual State reject(Trigger t) { currentTrigger = t; return State::reject; }
 
@@ -254,6 +247,8 @@ class UIclass
     static constexpr int TITLE_HEIGHT{30};
     struct UIshared
     {
+        SmartKnobConfig currentSKconfig;
+
         // text entry (push / pop to Qwert UI)
         char* text;
         bool (*updateHeader)(const char* et, char* ht){nullptr};
@@ -285,8 +280,35 @@ class UIclass
     };
     static UIshared uiShared;        
 
-    InterTaskRequest updateReq, skReq;
+    InterTaskRequest updateReq;
     bool ownsSmartKnob{false};
+};
+
+/**
+ * Derived class that allows constrol of SmartKnob
+ */
+class UIclassMain : public UIclass
+{
+  protected:
+    SmartKnobConfig skConfig{DEFAULT_SK_CONFIG};
+    const int SK_AT_CONSTRUCTION{-999'999'999};
+    int skLastPosition{SK_AT_CONSTRUCTION};
+
+    // SmartKnob methods
+    void setSmartKnob(SmartKnobConfig cfg);
+    void setDefaultSmartKnob(void);
+    void setSmartKnobFine(const char* legend, int initValue);
+    void setSmartKnobBend(const char* legend);
+    void setSmartKnobValue(int value);
+
+    InterTaskRequest skReq;
+
+    virtual UIclass::State begin(TFT_eSprite& sprite, colours_t c)
+    {
+        UIclass::State result =  UIclass::begin(sprite, c);
+        setDefaultSmartKnob();
+        return result;
+    }
 };
 
 //==================================================================
@@ -298,29 +320,108 @@ class UIclass
 //    888    88888888 888      888    "Y8888b. 
 //    888    Y8b.     Y88b.    Y88b.       X88 
 //    888     "Y8888   "Y8888P  "Y888  88888P' 
-// 
-class AnyTestRects : public UIclass 
+//
+template <class UI_CLASS> 
+class AnyTestRects : public UI_CLASS 
 {
-    enum {idle, drawingRect};
-    void randomRect(void);
+    enum {idle, nearly, drawingRect};
+
+    void randomRect(void)
+    {
+        int x,y, w, h;
+        w = random(140); h = random(80);
+        uint16_t colour = random(65536);
+
+        do
+        {
+            x = random(UI_CLASS::pSprite->width());
+            y = random(UI_CLASS::pSprite->height());
+        } while (x+w > UI_CLASS::pSprite->width() || y+h > UI_CLASS::pSprite->height() - 25);
+
+        UI_CLASS::pSprite->setViewport(x,y,w,h);
+        UI_CLASS::pSprite->fillScreen(colour);
+
+        char buf[50];
+        sprintf(buf,"%dx%d @ %d,%d", w,h,x,y);
+        
+        UI_CLASS::pSprite->setTextColor(~colour);
+        UI_CLASS::pSprite->setTextWrap(true);
+        UI_CLASS::pSprite->drawString(buf,1,1);
+        UI_CLASS::pSprite->resetViewport();
+    }
 
   public:
-    virtual State begin(TFT_eSprite& sprite, colours_t c);
-    virtual State update(Trigger trigger);
-    virtual uint32_t poll(void);
+    virtual UIclass::State begin(TFT_eSprite& sprite, colours_t c)
+    {
+        UI_CLASS::begin(sprite, c);
+        sprite.fillScreen(c.bg);
+        sprite.setTextFont(1);
+
+        return UIclass::State::push; // need to update display
+    }
+
+    virtual uint32_t poll(void)
+    {
+        uint32_t result = UI_CLASS::interval;
+        if (UI_CLASS::intervalElapsed(500'000)) // every 100ms
+        {
+            UI_CLASS::state = UIclass::State::next; // do next (and only) step
+            UI_CLASS::phase = drawingRect;
+Serial.println("draw");
+        }
+        return result;
+    }
+
+    virtual UIclass::State update(Trigger trigger)
+    {
+        UIclass::State result = UIclass::State::push; 
+
+        switch (trigger.type)
+        {
+            default: // we don't react to that trigger type
+                // Serial.print("meh ");
+                result = UI_CLASS::reject(trigger);
+                break;
+
+            //----------------------------------------------------------------------
+            case Trigger::eTriggerType::nextPhase:
+                switch (UI_CLASS::phase)
+                {
+                    case nearly:
+Serial.println("done");
+                        UI_CLASS::phase = idle;
+                    default:    // nothing pending
+                        result = UIclass::State::done;
+                        break;
+                        break;
+                    case drawingRect:
+                        UI_CLASS::phase = nearly;
+                        randomRect();
+Serial.println("doing");
+                        break;
+                }
+                break;
+        }
+
+        UI_CLASS::state = result; // hang on to result for later
+
+        return result;
+    }
 };
 
-class MainTestRects : public AnyTestRects 
+
+class MainTestRects : public AnyTestRects<UIclassMain>  
 {
   public:
     virtual InterTaskRequest& writeToDisplay(void) { return writeToMainLCD(); }
 };
 
-class ScribbleTestRects : public AnyTestRects 
+class ScribbleTestRects : public AnyTestRects<UIclass> 
 {
   public:
     virtual InterTaskRequest& writeToDisplay(void) { return writeToScribble(); }
 };
+
 
 //==================================================================
 //             888                                          888    
@@ -1358,6 +1459,8 @@ union ScribbleUIholder
 //    888       888 "Y888888 888 888  888 88888888 "Y8888P"  8888888P"  
 // 
 //==================================================================
+
+
 //                               .d888 d8b                       
 //                              d88P"  Y8P                       
 //                              888                              
@@ -1367,7 +1470,7 @@ union ScribbleUIholder
 //    Y88b.   Y88..88P 888  888 888    888 888     888  888  888 
 //     "Y8888P "Y88P"  888  888 888    888 888     888  888  888 
 // 
-class MainConfirm : public UIclass 
+class MainConfirm : public UIclassMain 
 {
     enum {idle,
           pollButtons} phase{idle};
@@ -1402,7 +1505,7 @@ class MainConfirm : public UIclass
 //         X88 Y88b.   Y8b.     888  888 Y8b.     888        888 888 Y8b.     888     
 //     88888P'  "Y8888P "Y8888  888  888  "Y8888  888        888 888  "Y8888  888     
 //
-class MainSceneFiler : public UIclass 
+class MainSceneFiler : public UIclassMain 
 {
     enum {idle, drawingScroll, drawingTouch, drawingHeader,
           pollButtons};
@@ -1451,7 +1554,7 @@ class MainSceneFiler : public UIclass
 //    Y88b.   Y88..88P 888 Y88..88P Y88b 888 888     888        888 Y88b.    888 "88b Y8b.     888     
 //     "Y8888P "Y88P"  888  "Y88P"   "Y88888 888     888        888  "Y8888P 888  888  "Y8888  888     
 // 
-class MainColourPicker : public UIclass 
+class MainColourPicker : public UIclassMain 
 {
     enum {idle, doUnMarkHue, doMarkHue,  
                 doGradients,
@@ -1531,7 +1634,7 @@ class MainColourPicker : public UIclass
 //         888                                       Y8b d88P 
 //         888                                        "Y88P"  
 // 
-class MainQwerty : public UIclass 
+class MainQwerty : public UIclassMain 
 {
     enum {idle, drawingKeyboard, drawingBlank, drawingKey, 
           drawingBuffer, drawingHeader};
@@ -1571,7 +1674,7 @@ class MainQwerty : public UIclass
 //                        888                                              
 //                        888                                              
 // 
-class MainExprTune : public UIclass 
+class MainExprTune : public UIclassMain 
 {
     enum {idle,
           drawCurrent, drawScaled, 
@@ -1612,7 +1715,7 @@ class MainExprTune : public UIclass
 //         X88 Y88b.   Y8b.     888  888 Y8b.     
 //     88888P'  "Y8888P "Y8888  888  888  "Y8888  
 //
-class MainSceneLoad : public UIclass 
+class MainSceneLoad : public UIclassMain 
 {
     enum {idle, pollButtons} phase{idle};
     static constexpr int barXspc{150}, barYspc{40},
@@ -1645,7 +1748,7 @@ class MainSceneLoad : public UIclass
 //    888   "   888   888   888  .d88P  888   
 //    888       888 8888888 8888888P" 8888888 
 //
-class MainMIDIsettings : public UIclass 
+class MainMIDIsettings : public UIclassMain 
 {
     enum {idle,
           pollCtls, pollStrips, pollSelect,
@@ -1844,7 +1947,7 @@ class MainMIDIsettings : public UIclass
 //     d88P Y88b      888  Y88b.   Y88..88P 888  888 Y88b.  888    Y88..88P 888 
 //    d88P   Y88b     888   "Y8888P "Y88P"  888  888  "Y888 888     "Y88P"  888 
 // 
-class MainXYcontrol : public UIclass 
+class MainXYcontrol : public UIclassMain 
 {    
     enum {idle, unDrawCircle, drawCircle} phase{idle};
     TFT_eSprite* pAnimationSprite;
@@ -1853,6 +1956,7 @@ class MainXYcontrol : public UIclass
     void _unDrawCircle(GTPoint& pt);
     void _drawCircle(GTPoint& pt);
   public:
+    MainXYcontrol(void);
     virtual State begin(TFT_eSprite& sprite, colours_t c);
     virtual State update(Trigger trigger);
     virtual InterTaskRequest& writeToDisplay(void) { return writeToMainLCD(); }
@@ -1860,8 +1964,8 @@ class MainXYcontrol : public UIclass
 
 //==================================================================
 //==================================================================
-class MainDummy : public UIclass {};
-class MainFlipLimit : public UIclass {};
+class MainDummy : public UIclassMain {};
+class MainFlipLimit : public UIclassMain {};
 
 //     MAIN_UI_ENTRY(MainTestRects, testRects)
 
