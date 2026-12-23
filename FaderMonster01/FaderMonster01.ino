@@ -61,6 +61,16 @@ static void setNavColours(int up, int dn, int op, int xy)
   NavButtons[3]->setPixel(xy<0?xCYAN:xy);
 }
 
+
+// Sleazy hack - if for some reason malloc() crashes when allocating
+// the TFT DMA buffers, assume we know what's wanted!
+// This can happen if FreeRTOS heap is misconfigured - see 
+// code related to 'oopsie'!
+#define noSTATIC_TFT_BUFFERS
+#if defined(STATIC_TFT_BUFFERS)
+DMAMEM uint16_t mainbuf[320*240], scribblebuf[240*240];
+#endif // defined(STATIC_TFT_BUFFERS)
+
 //================================================================
 // one source of truth on where / how to allocate a 
 // buffer used for DMA transfer of sprite image data
@@ -68,14 +78,22 @@ static void setNavColours(int up, int dn, int op, int xy)
 WHICHMEM
 uint16_t* allocateDMAbuffer(int w, int h)
 {
+  [[maybe_unused]]
   size_t sz = w*h               // number of pixels
             * sizeof(uint16_t); // pixels take this space each
-  
+Serial.printf("[%u] Allocate %dx%d ", micros(), w, h); Serial.flush();
+
+#if defined(STATIC_TFT_BUFFERS)  
+  uint16_t* result = 320==w?mainbuf:scribblebuf;
+#else  
   taskENTER_CRITICAL();
   uint16_t* result = (uint16_t*) malloc(sz);
   taskEXIT_CRITICAL();
+#endif // defined(STATIC_TFT_BUFFERS)
 
-  Serial.printf("[%u] Allocate %dx%d @ %08X\n", micros(), w, h, (uint32_t) result);
+Serial.printf("@ %08X\n", (uint32_t) result); Serial.flush();
+
+  // Serial.printf("[%u] Allocate %dx%d @ %08X\n", micros(), w, h, (uint32_t) result);
   return result;
 }
 
@@ -1148,6 +1166,12 @@ void setup()
 
   Serial.print("\n\n*************************************************************");
   Serial.printf("\n[%lu] Serial connected\n" __FILE_NAME__ "; Teensyduino %.2f; " __DATE__ " " __TIME__ "\n", micros(), (float) TEENSYDUINO / 100.0f);
+  {
+    superTask.oopsie = 2 != configTEENSY_HEAP_ALLOCATION;
+    const char* stars = superTask.oopsie ? "!!!!!!!!!!!!!!!!" : "**";
+    const char* hdr = superTask.oopsie ? "\n!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!\n" : "";
+    Serial.printf("%s%s configTEENSY_HEAP_ALLOCATION = %d %s%s\n", hdr, stars, configTEENSY_HEAP_ALLOCATION, stars, hdr);
+  }
   printSketchInfo();
   {
     char buf[30];

@@ -100,6 +100,7 @@ def writeInfo():
         guard = "_BUILDINFO_H_"
         # fresh copy of placeholder file will be here, ready for hacking!
         f = open(os.path.join(bp, "sketch", "buildinfo.h"), mode='a')
+        f.write(f"\n#undef LIBRARY_LIST\n\n")
         f.write(f"#if !defined({guard})\n")
         f.write(f"#define {guard}\n\n")
 
@@ -160,9 +161,11 @@ if bp:
     getLibs(bp)
 
 if sp:
-    l = list(getGitInfo(sp))
-    #print(l)
-    skd = {'path': sp.replace("\\","/"), 'sha': l[0], 'branch': l[1], 'mod': l[2]}
+    sha, brnch, mod = list(getGitInfo(sp))
+    skrt, skfn = os.path.split(sp)
+    ms = "; modified" if mod else ""
+    print(f"Sketch {skfn}; branch {brnch}; SHA {sha}{ms}")
+    skd = {'path': sp.replace("\\","/"), 'sha': sha, 'branch': brnch, 'mod': mod}
     
 writeInfo()
 

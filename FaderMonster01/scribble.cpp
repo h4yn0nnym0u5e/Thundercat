@@ -212,6 +212,10 @@ void ScribbleTask::init(void)
     //tft.setSPISpeed(60'000'000);  
     ALL_TFTS.initDMA();
 
+    // check for oopsies
+    while (superTask.oopsie)
+      vTaskDelay(100);
+    
     // assume all scribble TFTs are the same size
     setDMAbuffer(allocateDMAbuffer(tft1.width(), tft1.height()));
     setDMAcompletionISR(DMAcompletionISR);

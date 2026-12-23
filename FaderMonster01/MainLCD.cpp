@@ -711,6 +711,23 @@ void MainLCDtask::phasedInit(void)
 }
 
 //========================================================================
+FLASHMEM
+void MainLCDtask::checkOopsie(void)
+{
+  if (superTask.oopsie)
+  {
+    tft.setRotation(MAIN_TFT_ROTATION);
+    tft.fillScreen(TFT_RED);
+    tft.loadFont(FontSetter::BIG_CC);
+    tft.setTextColor(TFT_YELLOW, TFT_RED);
+    tft.drawString("...oops!",100,100);
+    analogWrite(MAINLCD_BL, 255);
+    while (1)
+      vTaskDelay(100);
+  }
+}
+
+//========================================================================
 //
 //    888                      888      
 //    888                      888      
@@ -740,6 +757,9 @@ void MainLCDtask::init(void)
   // ---------------------------------------------------------------------
   phasedInit();  // does phased init then initial screen fill
 
+  // ---------------------------------------------------------------------
+  checkOopsie();
+  
   // set backlights to full power (640ms)
   Serial.printf("[%d] main backlight ...\n", micros());
   touchADCtask.mainBacklight.set(255);

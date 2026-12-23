@@ -595,6 +595,7 @@ public:
     char headerText[40]{0}; // header for main LCD screen
     char enteredText[40]{0};
     bool isRunning{false};
+    bool oopsie{false};
 };
 
 //    888                              888      
@@ -979,6 +980,7 @@ class MainLCDtask : public FaderMonsterTask
     bool doAphase(int& phase);
     void phasedInit(void);
     bool TFTdmaWait(int pixels);
+    void checkOopsie(void);
 
     //------------------------------------------------------------------------
     // LittleFS-related stuff
