@@ -325,6 +325,7 @@ SKcount++;
         if (skReport.max != 255) // don't use fine values for flipping UI
         {
 // Serial.printf("[%lu] : Position: %d\n", skReport.ms, skReport.position);
+// Serial.printf("[%lu] SK: ", millis());
           flipper.flipTo(skReport.position % MAIN_UI_MainFlipLimit);
         }
       }
@@ -650,12 +651,18 @@ Serial.printf("%s '%s'\n",
 */                  
                 case BWL_NAV_DN_IDX:
                   if (flipper.getWhich() < MAIN_UI_MainFlipLimit)
+                  {
+// Serial.printf("[%lu] DN: ", millis());
                     flipper.flipTo((flipper.getWhich() + MAIN_UI_MainFlipLimit - 1) % MAIN_UI_MainFlipLimit);
+                  }
                   break;
 
                 case BWL_NAV_UP_IDX:
                   if (flipper.getWhich() < MAIN_UI_MainFlipLimit)
+                  {
+// Serial.printf("[%lu] UP: ", millis());
                     flipper.flipTo((flipper.getWhich() + 1) % MAIN_UI_MainFlipLimit);
+                  }
                   break;
               }
             }

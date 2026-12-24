@@ -82,18 +82,7 @@ class UIsimpleFlipper
     bool getFlip(void) { return flipui; }
     int getWhich(void) { return whichUI; }
     int getTarget(void) { return flipui?targetUI:-1; }
-    bool doFlip(void) 
-    { 
-        bool result = false;
-        if (flipui && targetUI >= 0)
-        {
-            whichUI = targetUI; 
-            targetUI = -1; 
-            flipui = false; 
-            result = true;
-        }
-        return result;
-    }
+    bool doFlip(void); 
     void setTimer(uint32_t t) { timeLimit = t; flipTimer = 0; }
     bool timerExpired(void) 
     { 
@@ -247,7 +236,8 @@ class UIclass
     static constexpr int TITLE_HEIGHT{30};
     struct UIshared
     {
-        int whichUI;
+        int whichUI; // applies only to main LCD!
+        uint8_t SKposition_nonce; // used to ensure position sent with config is honoured
         SmartKnobConfig currentSKconfig;
 
         // text entry (push / pop to Qwert UI)

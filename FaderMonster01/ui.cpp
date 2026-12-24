@@ -63,6 +63,7 @@ DMAMEM PB_SmartKnobConfig UIsmartConfig;
 WHICHMEM
 void UIsimpleFlipper::flipTo(int ui /* -1 */, bool force /* false */)
 {
+//if (UI_COUNT == MAIN_UI_COUNT) Serial.printf("flipTo %d ...", ui);    
     // make a valid UI number
     if (ui < 0)
         ui = whichUI+1;
@@ -78,7 +79,25 @@ void UIsimpleFlipper::flipTo(int ui /* -1 */, bool force /* false */)
         flipui = false; // ...cancel any pending flippage!
         targetUI = -1;  // any subsequent flip is a new target
     }
+//if (UI_COUNT == MAIN_UI_COUNT) Serial.printf("%s\n", flipui?"pending":"rejected");
 }
+
+
+WHICHMEM
+bool UIsimpleFlipper::doFlip(void)
+{ 
+    bool result = false;
+    if (flipui && targetUI >= 0)
+    {
+//if (UI_COUNT == MAIN_UI_COUNT) Serial.printf("[%lu] Flipped to %d\n", millis(), targetUI);
+        whichUI = targetUI; 
+        targetUI = -1; 
+        flipui = false; 
+        result = true;
+    }
+    return result;
+}
+
 
 WHICHMEM
 void UIstackedFlipper::pushUI(int ui)
@@ -606,6 +625,9 @@ void UIclassMain::setSmartKnob(SmartKnobConfig cfg, bool usePosition /* true */)
         skLastPosition = uiShared.whichUI; // ... set it to the UI number  // smartKnobTask.last_position;
         UIsmartConfig.position = skLastPosition;
     }
+    else
+        UIsmartConfig.position_nonce = ++uiShared.SKposition_nonce;
+
 //Serial.printf("set SmartKnob config %d; position %d\n", cfg, skLastPosition);
     smartKnobTask.setConfig(skReq, UIsmartConfig);
     ownsSmartKnob = true;
@@ -626,7 +648,9 @@ void UIclassMain::setDefaultSmartKnob(void)
 //Serial.printf("set SK default config %d; position %d\n", skConfig, skLastPosition);
         UIsmartConfig = SmartKnobTask::configs[skConfig];
         UIsmartConfig.position = skLastPosition;
-        smartKnobTask.setConfig(skReq, UIsmartConfig);
+        UIsmartConfig.position_nonce = ++uiShared.SKposition_nonce;
+        if (smartKnobTask.setConfig(skReq, UIsmartConfig).isFailed())
+            Serial.println("SK config set failed!");
         uiShared.currentSKconfig = skConfig;
     }
     ownsSmartKnob = false;

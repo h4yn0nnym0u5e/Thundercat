@@ -190,31 +190,12 @@ InterTaskRequest::Result SmartKnobTask::doSetConfig(void* _PB_SmartKnobConfig)
         result = InterTaskRequest::Result::failed;
 // Serial.printf("SK set %d, pos %d - %d\n", cfg.led_hue, cfg.position, (int) result);
 
+// Serial.printf("[%lu] SK cfg sent to %d\n", millis(), cfg.position);
     report = {millis(), cfg.position, smooth_sub_position, true, true, cfg.min_position, cfg.max_position};        
 
     return result;
 }
 
-/*
-InterTaskRequest::Result SmartKnobTask::doPushConfig(void* _PB_SmartKnobConfig)
-{
-    InterTaskRequest::Result result = InterTaskRequest::Result::failed;
-
-    if (configStackPointer < SK_CONFIG_STACK_SIZE) // must have room for new entry
-    {
-        SmartKnobConfigStackEntry& current = configStack[configStackPointer];
-        current.config.position = last_position; // change stacked config's position to current
-        current.sendingMIDI = sendingMIDI();
-
-        configStackPointer++; // index next slot to be used
-// Serial.printf("[%u] push: ", micros());
-        result = doSetConfig(_PB_SmartKnobConfig);
-        if (InterTaskRequest::Result::done != result)
-            configStackPointer--; 
-    }
-    return result;
-}
-*/
 
 InterTaskRequest::Result SmartKnobTask::doSetPosition(void* pPosition)
 {
@@ -228,25 +209,6 @@ InterTaskRequest::Result SmartKnobTask::doSetPosition(void* pPosition)
     return result;
 }
 
-/*
-InterTaskRequest::Result SmartKnobTask::doPopConfig(void* nothing)
-{
-    InterTaskRequest::Result result = InterTaskRequest::Result::failed;
-
-    if (configStackPointer > 0) // must have an entry in there!
-    {
-        configStackPointer--;
-        SmartKnobConfigStackEntry& current = configStack[configStackPointer];
-        PB_SmartKnobConfig restore = current.config;
-
-// Serial.printf("[%u] pop: ", micros());
-        result = doSetConfig(&restore);
-        sendMIDI(current.sendingMIDI);
-    }
-// Serial.printf("SK pop: %d\n", (int) result);
-    return result;
-}
-*/ 
 
 //========================================================================
 //
@@ -269,34 +231,12 @@ InterTaskRequest& SmartKnobTask::setConfig(InterTaskRequest& req, const PB_Smart
 {
     requestPayload payload{&SmartKnobTask::doSetConfig, (void*) &cfg};
     RequestQueue<SmartKnobTask, requestPayload>::queueEntry entry{&req, payload};
-
+// Serial.printf("[%lu] SK request to %d\n", millis(), cfg.position);
     reqQueue.request(entry, 0);
 
     return req;
 }
 
-/*
-InterTaskRequest& SmartKnobTask::pushConfig(InterTaskRequest& req, const PB_SmartKnobConfig& cfg)
-{
-    requestPayload payload{&SmartKnobTask::doPushConfig, (void*) &cfg};
-    RequestQueue<SmartKnobTask, requestPayload>::queueEntry entry{&req, payload};
-
-    reqQueue.request(entry, 0);
-
-    return req;
-}
-
-
-InterTaskRequest& SmartKnobTask::popConfig(InterTaskRequest& req)
-{
-    requestPayload payload{&SmartKnobTask::doPopConfig, nullptr};
-    RequestQueue<SmartKnobTask, requestPayload>::queueEntry entry{&req, payload};
-
-    reqQueue.request(entry, 0);
-
-    return req;
-}
-*/ 
 
 InterTaskRequest& SmartKnobTask::setPosition(InterTaskRequest& req, const int32_t pos)
 {
@@ -388,4 +328,4 @@ void SmartKnobTask::run(void)
 }
 
 // high priority start, need to catch the boot strings etc.
-SmartKnobTask smartKnobTask{"SmartKnob", 640, nullptr, 3, 1}; 
+SmartKnobTask smartKnobTask{"SmartKnob", 640, nullptr, 3, 3}; 
