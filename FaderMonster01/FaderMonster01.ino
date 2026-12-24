@@ -937,9 +937,8 @@ void SuperTask::loopFn(void)
             break;
 
           default:
-            Serial.printf("Config %d; stack %d\n", 
-                          smartKnobTask.getConfig(), // LED colour
-                          smartKnobTask.configStackPointer
+            Serial.printf("Config %d\n", 
+                          smartKnobTask.getConfig() // LED colour
                         );
         }
       }

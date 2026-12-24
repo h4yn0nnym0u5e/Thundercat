@@ -83,7 +83,7 @@ void SmartKnobTask::packetHandler(const uint8_t* buffer, size_t size)
 
     if (configChangePending // while there's been a config change sent...
                             // ...and not seen...
-     && SKstate.current_position != configStack[configStackPointer].config.position
+     && SKstate.current_position != currentConfig.config.position
      && lastConfigChange < 100 // ...and it's mabye not had time to react
     )
     {
@@ -169,7 +169,7 @@ bool SmartKnobTask::knobSendConfig(const PB_SmartKnobConfig& cfg)
       knobSerial.send(tx_buffer_, stream.bytes_written + 4);  
       result = true;
     } while (0);
-    configStack[configStackPointer].config = cfg;
+    currentConfig.config = cfg;
     lastConfigChange = 0;
     configChangePending = true; // sent, but may get old-style ones for a while
 
@@ -201,7 +201,7 @@ InterTaskRequest::Result SmartKnobTask::doSetPosition(void* pPosition)
 {
     InterTaskRequest::Result result = InterTaskRequest::Result::failed;
 
-    SmartKnobConfigStackEntry& current = configStack[configStackPointer];
+    SmartKnobConfigStackEntry& current = currentConfig;
     current.config.position = *(int32_t*) pPosition; // change stacked config's position to current
 // Serial.printf("[%u] set: ", micros());
     result = doSetConfig(&current.config);
@@ -242,7 +242,7 @@ InterTaskRequest& SmartKnobTask::setPosition(InterTaskRequest& req, const int32_
 {
     last_position = pos; // force last position to that requested
 
-    SmartKnobConfigStackEntry& current = configStack[configStackPointer];
+    SmartKnobConfigStackEntry& current = currentConfig;
 
     if (0 != current.config.min_position || 0 != current.config.max_position) // not return-to-centre
     {

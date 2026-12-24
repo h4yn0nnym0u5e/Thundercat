@@ -11,3 +11,5 @@ Python/images.cpp
 FaderMonster01/settings.csv
 .vscode/c_cpp_properties.json
 FaderMonster01/build/*
+Python/*.xcf
+Python/XYped_button.png

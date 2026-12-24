@@ -1383,9 +1383,7 @@ class SmartKnobTask : public FaderMonsterTask
     uint8_t tx_buffer_[300]; // should be enough...
     uint32_t tx_nonce;
     static SmartKnobTask* pThisTask;
-    //const PB_SmartKnobConfig* pCurrentConfig{nullptr};
-    SmartKnobConfigStackEntry configStack[SK_CONFIG_STACK_SIZE];
-    //int configStackPointer{0};
+    SmartKnobConfigStackEntry currentConfig;
     bool configChangePending{false};
 
     MIDIreq midiReq;
@@ -1408,9 +1406,8 @@ class SmartKnobTask : public FaderMonsterTask
 
     static PB_SmartKnobConfig configs[5];
     int whichConfig;
-    int configStackPointer{0};
     int last_position;
-    int getConfig(void) { return configStack[configStackPointer].config.led_hue; }
+    int getConfig(void) { return currentConfig.config.led_hue; }
 };
 
 
