@@ -502,22 +502,6 @@ Serial.println("pop");
   return sendingMIDI();
 } 
 
-/**
- * Force SmartKnob to specific position.
- * If it's in pitchbend / return-to-centre mode this doesn't work
- * directly, so we have to pop it to its previous mode.
- */
-void SuperTask::forceSmartKnobPosition(int n)
-{
-  if (smartKnobTask.sendingMIDI())
-  {
-    //smartKnobTask.popConfig(generalRequest);
-    //generalRequest.waitComplete(); // default is 10ms
-  }
-  ui.ownsSmartKnob = false; // no longer owns it, allow SK message to flip
-  smartKnobTask.sendMIDI(false);
-  smartKnobTask.setPosition(generalRequest, n);
-}
 
 /**
  * Process the supervisor task's UI (main LCD).
@@ -607,7 +591,7 @@ bool SuperTask::processUI(void)
   // we're responsible solely for the UI - real-time MIDI etc.
   // is dealt with separately by a high-priority task
   [[maybe_unused]] uint32_t pollInterval = ui.poll(); // allow UI to do internally-timed stuff
-static UIclass::State lastState{-1}; if (ui.state != lastState)  { Serial.println((int) ui.state); lastState = ui.state; }
+//static UIclass::State lastState{-1}; if (ui.state != lastState)  { Serial.println((int) ui.state); lastState = ui.state; }
   switch (ui.state)
   {     
       case UIclass::State::accept:
@@ -641,7 +625,7 @@ Serial.printf("%s '%s'\n",
             // may need a clever strategy for long or double-presses
             if (but.isChangedStatus() && TouchStatus::eStatus::ON == but.getExtendedStatus())
             {
-Serial.printf("Button %d changed and ON; ui #%d; UI %s SmartKnob\n", but.index, flipper.getWhich(), ui.ownsSmartKnob?"owns":"does not own");
+//Serial.printf("Button %d changed and ON; ui #%d; UI %s SmartKnob\n", but.index, flipper.getWhich(), ui.ownsSmartKnob?"owns":"does not own");
               switch (but.index)
               {
                 default:
@@ -649,10 +633,7 @@ Serial.printf("Button %d changed and ON; ui #%d; UI %s SmartKnob\n", but.index, 
 
                 case BWL_NAV_OP_IDX:
                   if (flipper.getWhich() == MAIN_UI_MainXYcontrol && flipper.popUI())
-                  {
-                    forceSmartKnobPosition(flipper.getTarget());
                     sendMIDI(false);
-                  }
                   break;
 
                 case BWL_NAV_XY_IDX:
@@ -669,12 +650,12 @@ Serial.printf("Button %d changed and ON; ui #%d; UI %s SmartKnob\n", but.index, 
 */                  
                 case BWL_NAV_DN_IDX:
                   if (flipper.getWhich() < MAIN_UI_MainFlipLimit)
-                    forceSmartKnobPosition((flipper.getWhich() + MAIN_UI_MainFlipLimit - 1) % MAIN_UI_MainFlipLimit);
+                    flipper.flipTo((flipper.getWhich() + MAIN_UI_MainFlipLimit - 1) % MAIN_UI_MainFlipLimit);
                   break;
 
                 case BWL_NAV_UP_IDX:
                   if (flipper.getWhich() < MAIN_UI_MainFlipLimit)
-                    forceSmartKnobPosition((flipper.getWhich() + 1) % MAIN_UI_MainFlipLimit);
+                    flipper.flipTo((flipper.getWhich() + 1) % MAIN_UI_MainFlipLimit);
                   break;
               }
             }
@@ -706,7 +687,7 @@ Serial.printf("Button %d changed and ON; ui #%d; UI %s SmartKnob\n", but.index, 
       case UIclass::State::busy:
         if (ui.writeFinished())
         {
-Serial.println("push done");
+//Serial.println("push done");
             wait = false;
         }
         break;

@@ -535,7 +535,7 @@ public:
     // display UI
     MainUIholder _ui;
     UIclass& ui;
-    UIstackedFlipper flipper{MAIN_UI_COUNT};
+    UIstackedFlipper flipper{MAIN_UI_COUNT, ui.uiShared.whichUI}; // main LCD UI setting is global
 
     uint32_t doneFlags{UINT32_MAX}; // everything is done
     bool processUI(void);
@@ -545,9 +545,6 @@ public:
     bool powerOffRequested{false};
     void powerOff(void);
     void rearmPowerButton(void);
-
-    // SmartKnob
-    void forceSmartKnobPosition(int n);
 
   public:
     SuperTask(const char* _name, 
@@ -1220,7 +1217,8 @@ class StripTask : public FaderMonsterTask
         return reqQueue.request(entry, 0);
     }
 
-    UIsimpleFlipper flipper{SCRIBBLE_UI_COUNT};
+    int stripUI{0}; // each strip has its own UI setting, potentially
+    UIsimpleFlipper flipper{SCRIBBLE_UI_COUNT, stripUI};
     int num; // which strip this is (0-7)
     static int globalBright;
     int bright;

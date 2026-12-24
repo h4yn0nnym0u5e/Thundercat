@@ -579,7 +579,7 @@ void UIclassMain::setSmartKnobFine(const char* legend, int initValue)
     strcpy(UIsmartConfig.text, legend);
     UIsmartConfig.led_hue = 140; //cyan
 
-    setSmartKnob(cfg);
+    setSmartKnob(cfg, true);
 }
 
 /**
@@ -590,19 +590,23 @@ WHICHMEM
 void UIclassMain::setSmartKnobBend(const char* legend)
 {
     SmartKnobConfig cfg = SmartKnobConfig::BEND;
-    UIsmartConfig = SmartKnobTask::configs[cfg]; 
+    UIsmartConfig = SmartKnobTask::configs[cfg]; // integer position is locked to zero
     strcpy(UIsmartConfig.text, legend);
     // UIsmartConfig.led_hue = 45; // yellow
 
-    setSmartKnob(cfg);
+    setSmartKnob(cfg, true);
 }
 
 
 WHICHMEM
-void UIclassMain::setSmartKnob(SmartKnobConfig cfg)
+void UIclassMain::setSmartKnob(SmartKnobConfig cfg, bool usePosition /* true */)
 {
-    skLastPosition = smartKnobTask.last_position;
-Serial.printf("set SmartKnob config %d; position %d\n", cfg, skLastPosition);
+    if (!usePosition) // is caller hasn't specified a position...
+    {
+        skLastPosition = uiShared.whichUI; // ... set it to the UI number  // smartKnobTask.last_position;
+        UIsmartConfig.position = skLastPosition;
+    }
+//Serial.printf("set SmartKnob config %d; position %d\n", cfg, skLastPosition);
     smartKnobTask.setConfig(skReq, UIsmartConfig);
     ownsSmartKnob = true;
     uiShared.currentSKconfig = cfg;
@@ -612,14 +616,14 @@ Serial.printf("set SmartKnob config %d; position %d\n", cfg, skLastPosition);
 WHICHMEM
 void UIclassMain::setDefaultSmartKnob(void)
 {
-    // on construction accept current SmartKnob position
+    // on construction set SmartKnob position to UI number
     if (skLastPosition == SK_AT_CONSTRUCTION)
-        skLastPosition = smartKnobTask.last_position;
+        skLastPosition = uiShared.whichUI;
 
     if (uiShared.currentSKconfig != skConfig
      || skLastPosition != smartKnobTask.last_position)
     {
-Serial.printf("set SK default config %d; position %d\n", skConfig, skLastPosition);
+//Serial.printf("set SK default config %d; position %d\n", skConfig, skLastPosition);
         UIsmartConfig = SmartKnobTask::configs[skConfig];
         UIsmartConfig.position = skLastPosition;
         smartKnobTask.setConfig(skReq, UIsmartConfig);

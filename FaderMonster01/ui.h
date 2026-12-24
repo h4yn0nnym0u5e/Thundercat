@@ -73,10 +73,10 @@ class UIsimpleFlipper
     uint32_t timeLimit{0};
     elapsedMillis flipTimer;
     bool flipui{false};
-    int whichUI, targetUI;
+    int& whichUI, targetUI;
 
   public:
-    UIsimpleFlipper(int _uicount) : UI_COUNT{_uicount} {}
+    UIsimpleFlipper(int _uicount, int& _whichUI) : UI_COUNT{_uicount}, whichUI{_whichUI} {}
     virtual bool flipUI(bool force = false) { return flipui=true; }
     void flipTo(int ui = -1, bool force = false);
     bool getFlip(void) { return flipui; }
@@ -114,7 +114,7 @@ class UIstackedFlipper : public UIsimpleFlipper
     UIflipStackEntry stack[MAIN_UI_STACK_SIZE];
     int UIstackIndex{0};
   public:
-    UIstackedFlipper(int _uicount) : UIsimpleFlipper{_uicount} {}
+    UIstackedFlipper(int _uicount, int& _whichUI) : UIsimpleFlipper{_uicount, _whichUI} {}
     bool flipUI(bool force = false) { return (0 == UIstackIndex || force)?(flipui = true):false; }
     void pushUI(int ui);
     bool popUI(void);
@@ -247,6 +247,7 @@ class UIclass
     static constexpr int TITLE_HEIGHT{30};
     struct UIshared
     {
+        int whichUI;
         SmartKnobConfig currentSKconfig;
 
         // text entry (push / pop to Qwert UI)
@@ -295,7 +296,7 @@ class UIclassMain : public UIclass
     int skLastPosition{SK_AT_CONSTRUCTION};
 
     // SmartKnob methods
-    void setSmartKnob(SmartKnobConfig cfg);
+    void setSmartKnob(SmartKnobConfig cfg, bool usePosition = true);
     void setDefaultSmartKnob(void);
     void setSmartKnobFine(const char* legend, int initValue);
     void setSmartKnobBend(const char* legend);
@@ -363,11 +364,10 @@ class AnyTestRects : public UI_CLASS
     virtual uint32_t poll(void)
     {
         uint32_t result = UI_CLASS::interval;
-        if (UI_CLASS::intervalElapsed(500'000)) // every 100ms
+        if (UI_CLASS::intervalElapsed(100'000)) // every 100ms
         {
             UI_CLASS::state = UIclass::State::next; // do next (and only) step
             UI_CLASS::phase = drawingRect;
-Serial.println("draw");
         }
         return result;
     }
@@ -388,7 +388,6 @@ Serial.println("draw");
                 switch (UI_CLASS::phase)
                 {
                     case nearly:
-Serial.println("done");
                         UI_CLASS::phase = idle;
                     default:    // nothing pending
                         result = UIclass::State::done;
@@ -397,7 +396,6 @@ Serial.println("done");
                     case drawingRect:
                         UI_CLASS::phase = nearly;
                         randomRect();
-Serial.println("doing");
                         break;
                 }
                 break;
