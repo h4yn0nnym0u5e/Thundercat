@@ -758,4 +758,56 @@ enum {
     BUTTON_WITH_LED_COUNT
 };
 
+//================================================================
+//    888b     d888 8888888 8888888b. 8888888  .d8888b.  
+//    8888b   d8888   888   888  "Y88b  888   d88P  Y88b 
+//    88888b.d88888   888   888    888  888          888 
+//    888Y88888P888   888   888    888  888        .d88P 
+//    888 Y888P 888   888   888    888  888    .od888P"  
+//    888  Y8P  888   888   888    888  888   d88P"      
+//    888   "   888   888   888  .d88P  888   888"       
+//    888       888 8888888 8888888P" 8888888 888888888  
+// 
+#if defined(MIDI2_INTERFACE)
+
+// from examples/teensy41-midi2/src/teensy41_midi2.h
+namespace teensy41 {
+
+class Backend {
+public:
+	void begin(uint16_t jrHeartbeatMs = 500);
+	void task();
+	midi2::Device& device() { return dev_; }
+
+private:
+	midi2::Device dev_;
+};
+
+} // namespace teensy41
+
+#else
+class DummyBackend
+{
+  public:
+    void task(void) {}
+};
+
+class DummyMIDI2
+{
+  public:
+    bool sendActiveSensing(uint8_t group) { return true; }
+
+    bool sendNoteOn(uint8_t group, uint8_t channel, uint8_t note, uint16_t velocity,
+                  uint8_t attrType = 0, uint16_t attrData = 0) { return true; }
+    bool sendNoteOff(uint8_t group, uint8_t channel, uint8_t note, uint16_t velocity,
+                    uint8_t attrType = 0, uint16_t attrData = 0) { return true; }
+    bool sendCC(uint8_t group, uint8_t channel, uint8_t index, uint32_t value) { return true; }
+    bool sendProgram(uint8_t group, uint8_t channel, uint8_t program,
+                    uint8_t bankMSB = 0, uint8_t bankLSB = 0, bool bankValid = false) { return true; }
+    bool sendChannelPressure(uint8_t group, uint8_t channel, uint32_t pressure) { return true; }
+    bool sendPitchBend(uint8_t group, uint8_t channel, uint32_t value) { return true; }
+};
+
+#endif // defined(MIDI2_INTERFACE)
+
 #endif // !defined(_BASICS_H_)

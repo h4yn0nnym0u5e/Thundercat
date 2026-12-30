@@ -1,18 +1,139 @@
 #include "header.h"
 //#include "usb_desc.h"
 
-[[maybe_unused]] static void setDriveStrength(void)
+//================================================================
+//    888b     d888 8888888 8888888b. 8888888  .d8888b.  
+//    8888b   d8888   888   888  "Y88b  888   d88P  Y88b 
+//    88888b.d88888   888   888    888  888          888 
+//    888Y88888P888   888   888    888  888        .d88P 
+//    888 Y888P 888   888   888    888  888    .od888P"  
+//    888  Y8P  888   888   888    888  888   d88P"      
+//    888   "   888   888   888  .d88P  888   888"       
+//    888       888 8888888 8888888P" 8888888 888888888  
+// 
+#if defined(MIDI2_INTERFACE)
+// from examples/teensy41-midi2/src/teensy41_midi2.cpp
+namespace teensy41 {
+
+void Backend::begin(uint16_t jrHeartbeatMs)
 {
-	const struct digital_pin_bitband_and_config_table_struct *p;
-    uint8_t pin = MIDI_TX;
-
-	if (pin >= CORE_NUM_DIGITAL) return;
-	p = digital_pin_to_info_PGM + pin;
-
-    Serial.printf("MIDI output pad was: %08X\n", *(p->pad));
-    *(p->pad) = IOMUXC_PAD_DSE(7); // high drive, low speed and slew rate
-    Serial.printf("MIDI output pad is: %08X\n", *(p->pad));
+	dev_.setWriteFn([](const uint32_t *words, size_t count) -> size_t {
+		return (size_t)usbMIDI2.write(words, (uint8_t)count);
+	});
+	dev_.setNowFn([]() -> uint32_t { return millis(); });
+	dev_.setMounted(true); // Teensy native USB is always-on once enumerated
+	dev_.begin();
+	if (jrHeartbeatMs > 0) {
+		dev_.enableJRHeartbeat(jrHeartbeatMs);
+	}
 }
+
+void Backend::task()
+{
+	dev_.setAltSetting(usbMIDI2.altSetting());
+	uint32_t words[4];
+	uint8_t  count;
+	while (usbMIDI2.read(words, &count)) {
+		dev_.feedRx(words, count);
+	}
+	dev_.task();
+}
+
+} // namespace teensy41
+
+static teensy41::Backend backend;
+static midi2::Device&    midi2dev{backend.device()};
+static midi2::m2ci       ci{midi2dev};
+
+static const uint8_t  kMfrId[3]    = {0x7D, 0x00, 0x00};
+static const uint16_t kFamilyId    = 0x0001;
+static const uint16_t kModelId     = 0x0001;
+static const uint32_t kVersion     = 0x00000400;
+static const uint8_t  kProfileGm[5] = {0x7E, 0x00, 0x00, 0x01, 0x00};
+static const char     kDeviceInfo[] =
+    "{\"manufacturerId\":[125,0,0],\"familyId\":[1,0],\"modelId\":[1,0],\"versionId\":[0,0,4,0],\"manufacturer\":\"MusioTech\","
+    "\"family\":\"Teensy\","
+    "\"model\":\"FaderMonster\","
+    "\"version\":\"0.0\"}";
+static const char     kChannelList[] =
+    "[{\"title\":\"Main\",\"channel\":1}]";
+
+
+// Boot MUID entropy: cycle counter + ADC noise (no TRNG on i.MX RT1062).
+static uint32_t plat_rng() {
+    uint32_t s = micros();
+    for (int i = 0; i < 8; ++i) {
+        s = (s << 3) ^ analogRead(A0) ^ ARM_DWT_CYCCNT;
+    }
+    return s;
+}
+
+static void MIDI2setup()
+{
+	backend.begin();
+	auto& midi = midi2dev;
+
+	// UMP Stream identity (M2-104-UM Endpoint Discovery). The Teensy cores
+	// fork is transport only, so the sketch answers Discovery itself.
+	midi2dev.onEndpointDiscovery([&midi](uint8_t filter) {
+		if (filter & 0x01)
+			midi2dev.sendEndpointInfo(/*umpVerMajor*/1, /*umpVerMinor*/1,
+			                      /*staticFb*/true, /*numFb*/1,
+			                      /*midi2*/true, /*midi1*/true,
+			                      /*rxJr*/false, /*txJr*/true);
+		if (filter & 0x02) midi2dev.sendDeviceIdentity(kMfrId, kFamilyId, kModelId, kVersion);
+		if (filter & 0x04) midi2dev.sendEndpointNameUpdate("Teensy41");
+		if (filter & 0x08) midi2dev.sendProductInstanceIdUpdate("Teensy41-showcase-0001");
+		if (filter & 0x10) midi2dev.sendStreamConfigNotify(/*protocol*/0x02);
+	});
+	midi2dev.onFbDiscovery([&midi](uint8_t fbNum, uint8_t filter) {
+		uint8_t target = (fbNum == 0xFF) ? 0 : fbNum;
+		if (target != 0) return;
+		if (filter & 0x01)
+			midi2dev.sendFbInfo(/*active*/true, /*fbNum*/0,
+			                /*direction*/3 /*Bidirectional*/,
+			                /*uiHint*/3   /*Bidirectional*/,
+			                /*firstGroup*/0, /*numGroups*/1,
+			                /*midiCiVer*/2, /*maxSysex8*/1);
+		if (filter & 0x02) midi2dev.sendFbNameUpdate(0, "Main");
+	});
+	midi2dev.onStreamConfigRequest([&midi](uint8_t protocol) {
+		midi2dev.sendStreamConfigNotify(protocol);
+	});
+
+	// Unsolicited identity at boot for hosts that captured enumeration early.
+	midi2dev.sendEndpointInfo(1, 1, true, 1, true, true, false, true);
+	midi2dev.sendDeviceIdentity(kMfrId, kFamilyId, kModelId, kVersion);
+	midi2dev.sendEndpointNameUpdate("Teensy41");
+	midi2dev.sendProductInstanceIdUpdate("Teensy41-showcase-0001");
+	midi2dev.sendFbInfo(true, 0, 3, 3, 0, 1, 2, 1);
+	midi2dev.sendFbNameUpdate(0, "Main");
+
+	// MIDI-CI: identity + profile + 2 properties
+	ci.setRngFn(plat_rng);
+	ci.begin(kMfrId, kFamilyId, kModelId, kVersion);
+	ci.addProfile(kProfileGm);
+	ci.addPropertyStatic("DeviceInfo",  kDeviceInfo);
+	ci.addPropertyStatic("ChannelList", kChannelList);
+	ci.setPropertySubscribable("ChannelList", true);
+	ci.addPropertyStatic("ProgramList", "[{\"title\":\"Default\",\"bankPC\":[0,0,0]}]");
+
+	// Back the advertised Process Inquiry category with a MIDI report.
+	ci.setMidiReport(0x01, 0x00000000FFFFFFFFull,
+	                 0xFFFFFFFFFFFFFFFFull, 0xFFFFFFFFFFFFFFFFull);
+}
+
+
+#else
+
+// Some dummy objects which do nothing, so we can 
+// simplify the code below.
+static DummyBackend backend;
+static DummyMIDI2 midi2dev;
+static void MIDI2setup(void) {}
+
+#endif // defined(MIDI2_INTERFACE)
+
 //================================================================
 // We add some extra serial buffer space to avoid stalling this
 // high-priority task waiting for free space.
@@ -23,15 +144,27 @@ void MIDIbegin(void)
     SerialMIDI.begin();
     MIDI_SERIAL.addMemoryForWrite(MIDIbuffer, MIDI_EXTRA_BUFFER);
     pinMode(NOT_MIDI_RX,arduino::INPUT); // restore Rx to normal operation
+
+    MIDI2setup();
 }
 
 //================================================================
 /* static */ int MIDItask::lastValues[(int) CTL_COUNT];
 //================================================================
-
+//                                                                                 
+//                                                                                 
+//    88888b.d88b.   .d88b.  .d8888b  .d8888b   8888b.   .d88b.   .d88b.  .d8888b  
+//    888 "888 "88b d8P  Y8b 88K      88K          "88b d88P"88b d8P  Y8b 88K      
+//    888  888  888 88888888 "Y8888b. "Y8888b. .d888888 888  888 88888888 "Y8888b. 
+//    888  888  888 Y8b.          X88      X88 888  888 Y88b 888 Y8b.          X88 
+//    888  888  888  "Y8888   88888P'  88888P' "Y888888  "Y88888  "Y8888   88888P' 
+//                                                           888                   
+//                                                      Y8b d88P                   
+//
 void MIDItask::sendControlChange(int ccNum, int toSend, int MIDIch) 
 { 
     SerialMIDI.sendControlChange(ccNum, toSend, MIDIch);
+    midi2dev.sendCC(MIDI2_GROUP, MIDIch, ccNum, toSend); 
 #if defined(MIDI_INTERFACE)
     usbMIDI.sendControlChange(ccNum, toSend, MIDIch); 
 #endif // defined(MIDI_INTERFACE)
@@ -41,6 +174,7 @@ void MIDItask::sendControlChange(int ccNum, int toSend, int MIDIch)
 void MIDItask::sendProgramChange(int toSend, int MIDIch)
 {
     SerialMIDI.sendProgramChange(toSend, MIDIch);
+    midi2dev.sendProgram(MIDI2_GROUP, MIDIch, toSend);
 #if defined(MIDI_INTERFACE)
     usbMIDI.sendProgramChange(toSend, MIDIch);
 #endif // defined(MIDI_INTERFACE)
@@ -49,6 +183,7 @@ void MIDItask::sendProgramChange(int toSend, int MIDIch)
 void MIDItask::sendAfterTouch(int toSend, int MIDIch)
 {
     SerialMIDI.sendAfterTouch(toSend, MIDIch);
+    midi2dev.sendChannelPressure(MIDI2_GROUP, MIDIch, toSend); // TODO: is this correct?
 #if defined(MIDI_INTERFACE)
     usbMIDI.sendAfterTouch(toSend, MIDIch);
 #endif // defined(MIDI_INTERFACE)
@@ -57,6 +192,7 @@ void MIDItask::sendAfterTouch(int toSend, int MIDIch)
 void MIDItask::sendNoteOn(int noteNum, int velocity, int MIDIch)
 {
     SerialMIDI.sendNoteOn(noteNum, velocity, MIDIch);
+    midi2dev.sendNoteOn(MIDI2_GROUP, MIDIch, noteNum, velocity);
 #if defined(MIDI_INTERFACE)
     usbMIDI.sendNoteOn(noteNum, velocity, MIDIch);
 #endif // defined(MIDI_INTERFACE)
@@ -65,6 +201,7 @@ void MIDItask::sendNoteOn(int noteNum, int velocity, int MIDIch)
 void MIDItask::sendNoteOff(int noteNum, int velocity, int MIDIch)
 {
     SerialMIDI.sendNoteOff(noteNum, velocity, MIDIch);
+    midi2dev.sendNoteOff(MIDI2_GROUP, MIDIch, noteNum, velocity);
 #if defined(MIDI_INTERFACE)
     usbMIDI.sendNoteOff(noteNum, velocity, MIDIch);
 #endif // defined(MIDI_INTERFACE)
@@ -73,6 +210,7 @@ void MIDItask::sendNoteOff(int noteNum, int velocity, int MIDIch)
 void MIDItask::sendPitchBend(int toSend, int MIDIch)
 {
     SerialMIDI.sendPitchBend(toSend, MIDIch);
+    midi2dev.sendPitchBend(MIDI2_GROUP, MIDIch, toSend); // toSend in range ±8191
 #if defined(MIDI_INTERFACE)
     usbMIDI.sendPitchBend(toSend, MIDIch); // toSend in range ±8191
 #endif // defined(MIDI_INTERFACE)
@@ -81,12 +219,23 @@ void MIDItask::sendPitchBend(int toSend, int MIDIch)
 void MIDItask::sendActiveSensing(void)
 {
     SerialMIDI.sendActiveSensing();
+    midi2dev.sendActiveSensing(MIDI2_GROUP);
 #if defined(MIDI_INTERFACE)
     usbMIDI.sendActiveSensing();
 #endif // defined(MIDI_INTERFACE)
 }
 
-
+//================================================================
+//
+//             888    d8b 888          
+//             888    Y8P 888          
+//             888        888          
+//    888  888 888888 888 888 .d8888b  
+//    888  888 888    888 888 88K      
+//    888  888 888    888 888 "Y8888b. 
+//    Y88b 888 Y88b.  888 888      X88 
+//     "Y88888  "Y888 888 888  88888P' 
+//
 int& MIDItask::lastSent(MIDI_e control, int strip)
 {
     int* pResult = lastValues;
@@ -184,6 +333,17 @@ void MIDItask::setControlType(MIDIcontrolSetting& ctl, MIDIcontrolType t)
 }
 
 
+//================================================================
+//
+//    888                      888      
+//    888                      888      
+//    888                      888      
+//    888888  8888b.  .d8888b  888  888 
+//    888        "88b 88K      888 .88P 
+//    888    .d888888 "Y8888b. 888888K  
+//    Y88b.  888  888      X88 888 "88b 
+//     "Y888 "Y888888  88888P' 888  888 
+// 
 InterTaskRequest::Result MIDItask::doSendMIDI(MIDImessage& msg, uint32_t reqTime)
 {
     MIDIcontrolSetting& ctl = *msg.pSettings;
@@ -273,6 +433,7 @@ bool MIDItask::sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource, b
     return result;
 }
 
+//================================================================
 void MIDItask::run(void)
 {
     //////////////////////////////////////////////////////////////////////
@@ -292,6 +453,8 @@ void MIDItask::run(void)
             sensingTimer = 0;
             sendActiveSensing();
         }
+
+        backend.task();
     }
 }
 

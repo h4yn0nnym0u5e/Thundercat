@@ -459,6 +459,8 @@ class MIDItask : public FaderMonsterTask
     static constexpr uint32_t senseInterval{300};
     elapsedMillis sensingTimer{0};
 
+    static constexpr uint8_t MIDI2_GROUP{0};
+
     void sendControlChange(int ccNum, int toSend, int MIDIch);
     void sendProgramChange(int toSend, int MIDIch);
     void sendAfterTouch(int toSend, int MIDIch);

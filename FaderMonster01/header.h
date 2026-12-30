@@ -1,6 +1,13 @@
 #if !defined(_HEADER_H_)
 #define _HEADER_H_
 
+#include <usb_desc.h> // ensure we know the build options
+#if defined(MIDI2_HAS_DESCRIPTORS)
+#define MIDI2_INTERFACE
+#include <usb_midi2.h>
+#include <midi2cpp.h>
+#endif // defined(MIDI2_NUM_GROUPS)
+
 #include <Arduino.h>
 #include <MIDI.h>
 #include <Wire.h>
