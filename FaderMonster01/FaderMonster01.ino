@@ -2,18 +2,29 @@
 #include "header.h"
 #include <usb_names.h>
 
+const char* ManufacturerName{MANUFACTURER_NAME};
+const char* ProductName{PRODUCT_NAME};
+
 extern "C" {
 struct usb_string_descriptor_struct usb_string_manufacturer_name = {
     2 + MANUFACTURER_NAME_LEN * 2,
     3,
-    MANUFACTURER_NAME
+    '!','!','!','!','!',  '!','!','!','!','!' // 10
+    ,0
 };
 struct usb_string_descriptor_struct usb_string_product_name = {
     2 + PRODUCT_NAME_LEN * 2,
     3,
-    PRODUCT_NAME
+    '!','!','!','!','!',  '!','!','!','!','!',
+    '!','!','!','!','!',  '!','!','!','!','!', // 30
+    '!','!','!','!','!',  '!','!','!','!','!' 
+    ,0
 };
-}
+
+} // extern C
+
+
+
 #define WHICHMEM FLASHMEM
 //================================================================
 //                      888    888    d8b                            
@@ -1260,4 +1271,15 @@ void taskRoot(void* pFaderMonsterTask)
 {
   FaderMonsterTask& theTask = *((FaderMonsterTask*) pFaderMonsterTask);
   theTask.run();
+}
+
+extern "C" {
+// copy strings into USB wide strings before USB starts:
+void startup_middle_hook() __attribute__((noinline, section(".flashmem")));
+void startup_middle_hook() {
+  for (int i=0;i<MANUFACTURER_NAME_LEN && 0 != usb_string_manufacturer_name.wString[i];i++) 
+    usb_string_manufacturer_name.wString[i] = ManufacturerName[i];
+  for (int i=0;i<PRODUCT_NAME_LEN && 0 != usb_string_product_name.wString[i];i++) 
+    usb_string_product_name.wString[i] = ProductName[i];
+}
 }

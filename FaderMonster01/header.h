@@ -75,6 +75,8 @@ extern ContinuousPot allPots[NUM_POTS];
 //typedef RingLEDs<NUM_POTS> FaderMonsterRingLEDs; 
 extern  RingLEDs<NUM_POTS> rings;
 extern FileSys fileSys;
+extern const char* ManufacturerName;
+extern const char* ProductName;
 
 
 // hacky things to be got rid of later. Probably.

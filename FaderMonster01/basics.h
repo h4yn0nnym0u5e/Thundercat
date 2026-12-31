@@ -283,7 +283,7 @@ class MIDIreq
     }
 
     InterTaskRequest req;   //!< request status
-    int lastValue;          //!< last-sent value
+    float lastValue;          //!< last-sent value
     elapsedMicros lastTime; //!< time since last sent
     float pendingValue;     //!< value if we couldn't send it
     enum  {idle, newPending, isPending} pendingState{idle};

@@ -357,9 +357,10 @@ int MIDItask::toInt32(MIDIcontrolSetting& ctl, float value)
 
     switch (ctl.controlType)
     {
+        case MIDIcontrolType::PC:
+            result &= 0x7F00'0000; // Program Change is only 7-bit
         default:
         case MIDIcontrolType::CC:
-        case MIDIcontrolType::PC:
         case MIDIcontrolType::AT:
         case MIDIcontrolType::NOTE:
             //if (ctl.minVal < 0) // using -64 to +63 range? Guessing a bit here...
@@ -470,18 +471,18 @@ if (CTL_FADER == msg.control && 2 == msg.strip && em >= 250) { em=0; Serial.prin
 bool MIDItask::sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource, bool noteOff /* false */)
 {
     bool result = false;
-    const float ROUND_TO{5000.0f};
+    const float ROUND_TO{10000.0f};
 
     int newValue = (int) roundf(value * ROUND_TO);
     MIDIcontrolSetting& ctl = findSettings(ctlSource, n);
     int toSend = toInt32(ctl, (float) newValue / ROUND_TO); // convert to 0 - 0x7FFF'FFFF range
 
-    if (midiReq.lastValue != toSend)
+    if (fabs((midiReq.lastValue - value) * ROUND_TO) > 1.0f)
     {
         if (midiReq.lastTime >= 1000)
         {
             midiReq.lastTime = 0; // try not to overwhelm Serial (for now)
-            midiReq.lastValue = toSend;
+            midiReq.lastValue = value;
             //           strip, control, settings, value
             MIDImessage msg{n, ctlSource, &ctl,   toSend, noteOff};
             midiTask.sendMIDImessage(midiReq.req, msg);
