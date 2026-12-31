@@ -12,6 +12,11 @@
 //    888       888 8888888 8888888P" 8888888 888888888  
 // 
 #if defined(MIDI2_INTERFACE)
+// convert 0-0x7FFF'FFFF to expected range for...
+#define SHIFT1(x) ((x)>>24) // ... MIDI 1.0 CC etc
+#define SHIFT1BEND(x) ((x)>>17) // ... MIDI 1.0 pitch bend, [N]RPN
+#define SHIFT2(x) (((uint32_t)(x))<<1) // ... MIDI 2.0 CC
+#define SHIFT2VEL(x) (((uint32_t)(x))>>15) // ...MIDI 2.0 16-bit (velocity)
 // from examples/teensy41-midi2/src/teensy41_midi2.cpp
 namespace teensy41 {
 
@@ -126,6 +131,9 @@ static void MIDI2setup()
 
 #else
 
+#define SHIFT1(x) (x)
+#define SHIFT2(x) (x)
+
 // Some dummy objects which do nothing, so we can 
 // simplify the code below.
 static DummyBackend backend;
@@ -161,58 +169,64 @@ void MIDIbegin(void)
 //                                                           888                   
 //                                                      Y8b d88P                   
 //
+// At the time of writing the MIDI 2.0 library uses 0-based channel numbers,
+// contrary to all the other ones which are 1-based (at the API, then subtract
+// 1 inside the library).
+//
+// Sigh...
+//
 void MIDItask::sendControlChange(int ccNum, int toSend, int MIDIch) 
 { 
-    SerialMIDI.sendControlChange(ccNum, toSend, MIDIch);
-    midi2dev.sendCC(MIDI2_GROUP, MIDIch, ccNum, toSend); 
+    SerialMIDI.sendControlChange(ccNum, SHIFT1(toSend), MIDIch);
+    midi2dev.sendCC(MIDI2_GROUP, MIDIch-1, ccNum, SHIFT2(toSend)); 
 #if defined(MIDI_INTERFACE)
-    usbMIDI.sendControlChange(ccNum, toSend, MIDIch); 
+    usbMIDI.sendControlChange(ccNum, SHIFT1(toSend), MIDIch); 
 #endif // defined(MIDI_INTERFACE)
 //Serial.printf("[%lu] CC,%d,%d,%d\n", millis(), ccNum, toSend, MIDI_SERIAL.availableForWrite());
 }
 
 void MIDItask::sendProgramChange(int toSend, int MIDIch)
 {
-    SerialMIDI.sendProgramChange(toSend, MIDIch);
-    midi2dev.sendProgram(MIDI2_GROUP, MIDIch, toSend);
+    SerialMIDI.sendProgramChange(SHIFT1(toSend), MIDIch);
+    midi2dev.sendProgram(MIDI2_GROUP, MIDIch-1, SHIFT1(toSend)); // program # is still 7-bit
 #if defined(MIDI_INTERFACE)
-    usbMIDI.sendProgramChange(toSend, MIDIch);
+    usbMIDI.sendProgramChange(SHIFT1(toSend), MIDIch);
 #endif // defined(MIDI_INTERFACE)
 }
 
 void MIDItask::sendAfterTouch(int toSend, int MIDIch)
 {
-    SerialMIDI.sendAfterTouch(toSend, MIDIch);
-    midi2dev.sendChannelPressure(MIDI2_GROUP, MIDIch, toSend); // TODO: is this correct?
+    SerialMIDI.sendAfterTouch(SHIFT1(toSend), MIDIch);
+    midi2dev.sendChannelPressure(MIDI2_GROUP, MIDIch-1, SHIFT2(toSend)); // 7.4.10: AfterTouch -> Channel Pressure
 #if defined(MIDI_INTERFACE)
-    usbMIDI.sendAfterTouch(toSend, MIDIch);
+    usbMIDI.sendAfterTouch(SHIFT1(toSend), MIDIch);
 #endif // defined(MIDI_INTERFACE)
 }
 
 void MIDItask::sendNoteOn(int noteNum, int velocity, int MIDIch)
 {
-    SerialMIDI.sendNoteOn(noteNum, velocity, MIDIch);
-    midi2dev.sendNoteOn(MIDI2_GROUP, MIDIch, noteNum, velocity);
+    SerialMIDI.sendNoteOn(noteNum, SHIFT1(velocity), MIDIch);
+    midi2dev.sendNoteOn(MIDI2_GROUP, MIDIch-1, noteNum, SHIFT2VEL(velocity)); // 7.4.2: note number still 7-bit, 16-bit velocity
 #if defined(MIDI_INTERFACE)
-    usbMIDI.sendNoteOn(noteNum, velocity, MIDIch);
+    usbMIDI.sendNoteOn(noteNum, SHIFT1(velocity), MIDIch);
 #endif // defined(MIDI_INTERFACE)
 }
 
 void MIDItask::sendNoteOff(int noteNum, int velocity, int MIDIch)
 {
-    SerialMIDI.sendNoteOff(noteNum, velocity, MIDIch);
-    midi2dev.sendNoteOff(MIDI2_GROUP, MIDIch, noteNum, velocity);
+    SerialMIDI.sendNoteOff(noteNum, SHIFT1(velocity), MIDIch);
+    midi2dev.sendNoteOff(MIDI2_GROUP, MIDIch-1, noteNum, SHIFT2VEL(velocity));
 #if defined(MIDI_INTERFACE)
-    usbMIDI.sendNoteOff(noteNum, velocity, MIDIch);
+    usbMIDI.sendNoteOff(noteNum, SHIFT1(velocity), MIDIch);
 #endif // defined(MIDI_INTERFACE)
 }
 
 void MIDItask::sendPitchBend(int toSend, int MIDIch)
 {
-    SerialMIDI.sendPitchBend(toSend, MIDIch);
-    midi2dev.sendPitchBend(MIDI2_GROUP, MIDIch, toSend); // toSend in range ±8191
+    SerialMIDI.sendPitchBend(SHIFT1BEND(toSend), MIDIch);
+    midi2dev.sendPitchBend(MIDI2_GROUP, MIDIch-1, SHIFT2(toSend)); // toSend in range ±8191
 #if defined(MIDI_INTERFACE)
-    usbMIDI.sendPitchBend(toSend, MIDIch); // toSend in range ±8191
+    usbMIDI.sendPitchBend(SHIFT1BEND(toSend), MIDIch); // toSend in range ±8191
 #endif // defined(MIDI_INTERFACE)
 }
 
@@ -236,6 +250,7 @@ void MIDItask::sendActiveSensing(void)
 //    Y88b 888 Y88b.  888 888      X88 
 //     "Y88888  "Y888 888 888  88888P' 
 //
+static elapsedMillis em;
 int& MIDItask::lastSent(MIDI_e control, int strip)
 {
     int* pResult = lastValues;
@@ -249,7 +264,6 @@ int& MIDItask::lastSent(MIDI_e control, int strip)
             pResult = lastValues + (int) control; 
             break;
     }
-
     return *pResult;
 }
 
@@ -312,6 +326,59 @@ int MIDItask::toInt(MIDIcontrolSetting& ctl, float value)
     return result;
 }
 
+/**
+ * This is for MIDI 2.0
+ * We convert to a positive 32-bit integer, which can shift up one for
+ * MIDI 2.0 or down 24 for MIDI 1.0
+ * \return value in range 0-0x7FFF'FFFF
+ */
+int MIDItask::toInt32(MIDIcontrolSetting& ctl, float value)
+{
+    int minVal = ctl.minVal, maxVal = ctl.maxVal;
+
+    // here we re-interpret MIDI 1.0 limits as 
+    // MIDI 2.0 ones: cater for 7- and 14-bit values
+    if (maxVal < 128) // range is MIDI 1.0: 0x7F
+    {
+        // should scale 7 -> 32 bit, really
+        minVal *= 0x0100'0000;
+        maxVal *= 0x0100'0000;
+    }
+    else if (maxVal < 8192) // MIDI 1.0 bend range: 0x1FFF
+    {
+        // should scale 14 -> 32 bit, really
+        minVal *= 0x0004'0000;
+        maxVal *= 0x0004'0000;
+    }
+    // map full control range to desired output range
+    int result = (value + 1.0f)/2.0f
+               *(maxVal - minVal+0.99f) 
+               + minVal;
+
+    switch (ctl.controlType)
+    {
+        default:
+        case MIDIcontrolType::CC:
+        case MIDIcontrolType::PC:
+        case MIDIcontrolType::AT:
+        case MIDIcontrolType::NOTE:
+            //if (ctl.minVal < 0) // using -64 to +63 range? Guessing a bit here...
+            //    result += 64; 
+            result = constrain(result, 0, 0x7FFF'FFFF);
+            break;
+
+        case MIDIcontrolType::RPN:
+        case MIDIcontrolType::NRPN:
+        case MIDIcontrolType::BEND:
+            //if (ctl.minVal < 0) // using -8192 to +8191 range? Guessing a bit here...
+            //    result += 8192; 
+            result = constrain(result, 0, 0x7FFF'FFFF);
+            break;
+    }
+
+    return result;
+}
+
 void MIDItask::setControlType(MIDIcontrolSetting& ctl, MIDIcontrolType t)
 {
     ctl.controlType = t;
@@ -351,6 +418,8 @@ InterTaskRequest::Result MIDItask::doSendMIDI(MIDImessage& msg, uint32_t reqTime
     Textifier t{buf,20};
     int& last = lastSent(msg.control, msg.strip);
     //int toSend = toInt(ctl, msg.value);
+
+if (CTL_FADER == msg.control && 2 == msg.strip && em >= 250) { em=0; Serial.printf("last: %d; send: %d\n", last, msg.toSend); }
 
     if (last != msg.toSend && superTask.isRunning)
     {
@@ -401,11 +470,11 @@ InterTaskRequest::Result MIDItask::doSendMIDI(MIDImessage& msg, uint32_t reqTime
 bool MIDItask::sendRaw(float value, MIDIreq& midiReq, int n, MIDI_e ctlSource, bool noteOff /* false */)
 {
     bool result = false;
-    const float ROUND_TO{10000.0f};
+    const float ROUND_TO{5000.0f};
 
     int newValue = (int) roundf(value * ROUND_TO);
     MIDIcontrolSetting& ctl = findSettings(ctlSource, n);
-    int toSend = toInt(ctl, (float) newValue / ROUND_TO);
+    int toSend = toInt32(ctl, (float) newValue / ROUND_TO); // convert to 0 - 0x7FFF'FFFF range
 
     if (midiReq.lastValue != toSend)
     {

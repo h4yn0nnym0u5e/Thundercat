@@ -483,6 +483,7 @@ class MIDItask : public FaderMonsterTask
     void run(void) override;
     MIDIcontrolSetting& findSettings(MIDI_e control, int strip, FaderMonsterSettings& settings = faderMonsterSettings);
     static int toInt(MIDIcontrolSetting& ctl, float value);
+    static int toInt32(MIDIcontrolSetting& ctl, float value);
     static void setControlType(MIDIcontrolSetting& ctl, MIDIcontrolType t);
     static int lastValues[(int) CTL_COUNT];
     int& lastSent(MIDI_e control, int strip);
